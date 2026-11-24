@@ -22,6 +22,7 @@ Shell tạo được bộ thẻ nhưng dữ liệu nằm trong mảng module ở
 - `src/features/decks/DeckDialog.tsx` — mode tạo/sửa, chọn bộ thẻ cha, validate.
 - `src/features/decks/DeleteDeckDialog.tsx` — confirm và chọn `cascade` / `promote`.
 - `src/features/decks/DecksView.tsx`, `DeckCard.tsx` — hành động sửa/xoá, nhãn bộ thẻ con, số liệu gộp.
+- `src/db/queries/deck-stats.sql` — query đệ quy dùng chung cho worker và script kiểm tra.
 - `e2e/decks.spec.ts`, `playwright.config.ts` — test create/reload/edit/delete/nesting.
 - `scripts/check-deck-stats.sh` — fixture `sqlite3` cho query thống kê đệ quy.
 
