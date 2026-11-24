@@ -123,6 +123,11 @@
   function closePop() {
     if (pop?.matches(":popover-open")) pop.hidePopover();
   }
+  document.addEventListener("pointerdown", e => {
+    if (!pop?.matches(":popover-open")) return;
+    if (pop.contains(e.target) || e.target.closest("#sgPopBtn")) return;
+    closePop();
+  });
   popBtn?.addEventListener("click", () => {
     if (pop?.matches(":popover-open")) closePop();
     else openPop();

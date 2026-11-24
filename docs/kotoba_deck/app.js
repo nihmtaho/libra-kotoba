@@ -17,7 +17,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 function askConfirm({ title, message = "", confirm = "Xoá" } = {}) {
   return new Promise(resolve => {
     const dlg = $("#confirm");
-    if (!dlg) return resolve(window.confirm(message || title));
+    if (!dlg) return resolve(false);
     $("#confirmTitle").textContent = title;
     $("#confirmMsg").textContent = message;
     const yes = $("#confirmYes"), no = $("#confirmNo");

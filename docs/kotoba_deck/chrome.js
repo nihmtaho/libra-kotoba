@@ -307,6 +307,12 @@
     $("#mobileStudio")?.setAttribute("aria-expanded", "false");
     $("#mobileStudio")?.focus({ preventScroll: true });
   });
+  document.addEventListener("pointerdown", e => {
+    if (!studioPopOpen()) return;
+    if (studioPop.contains(e.target)) return;
+    if (e.target.closest("#offline")) return;
+    closeStudioPop();
+  });
   $("#offline")?.addEventListener("click", () => toggleStudio($("#offline")));
   $("#mobileStudio")?.addEventListener("click", () => toggleStudio($("#mobileStudio")));
 

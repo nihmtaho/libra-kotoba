@@ -14,6 +14,8 @@
 
 Ba từ khoá: **rõ — ấm — sống**. Mọi quyết định dưới đây phục vụ ba từ đó.
 
+Gốc tham chiếu: **OpenCode** (terminal-first, mật độ thông tin, bàn phím) + **Claude Code** (clay ấm, serif có gu, nhịp chậm) + một linh vật pixel do Kotoba tự vẽ. Không sao chép giao diện hay hiệu ứng đặc trưng của hai sản phẩm đó.
+
 ---
 
 ## 1. Năm nguyên tắc
@@ -235,6 +237,7 @@ Quy tắc: **control = 4–6px, surface = 8–10px, sheet = 16px**. Không trộ
 - Header: eyebrow + H1 + meta bên trái; deck select + command bên phải.
 - Status bar: 34px, sticky bottom, mono 9px.
 - Mobile: mobilebar 54px + safe top; dock 64px + safe bottom; main padding 16px; status bar ẩn.
+- Sidebar v1 **không có collapse**: nav label là ưu tiên; mobile chuyển sang dock. Nếu cần icon rail 72px, spec ở `COMPONENTS.md` §7.
 
 ### 6.2 Breakpoints
 
@@ -440,8 +443,21 @@ Quy tắc responsive bổ sung:
 | `docs/design/DESIGN.md` | luật thiết kế (file này) |
 | `docs/design/COMPONENTS.md` | hợp đồng component |
 | `docs/design/styleguide.html` | bản tham chiếu sống |
+| `docs/design/styleguide.css` | layout riêng của styleguide |
+| `docs/design/styleguide.js` | demo nav, overlay, Koto |
 
-### 12.2 Port sang React/styled-components
+### 12.2 Xem bản sống
+
+Từ thư mục `docs/`, chạy:
+
+```bash
+python3 -m http.server 8778
+# http://127.0.0.1:8778/design/styleguide.html
+```
+
+Styleguide dùng trực tiếp `../kotoba_deck/style.css`; không có build step.
+
+### 12.3 Port sang React/styled-components
 Khi làm bản thật theo PRD:
 1. Chuyển token trong `:root` thành `theme.ts` với đúng tên (`paper`→`bg`, `shu`→`danger`, `matcha`→`success`; hoặc giữ tên gốc và map).
 2. Giữ nguyên hình học: rail 272, today 2 cột, card 8px, dialog 560, sheet 16px.
@@ -450,7 +466,7 @@ Khi làm bản thật theo PRD:
 5. `prefers-reduced-motion` bằng `createGlobalStyle` + JS cho canvas.
 6. Không dùng UI library bên thứ ba; icon tự vẽ hoặc SVG sprite.
 
-### 12.3 Khi thêm component mới
+### 12.4 Khi thêm component mới
 - Có mặt trong `COMPONENTS.md` + `styleguide.html` trước khi dùng trong app.
 - Dùng token, không hex tay.
 - Có trạng thái: default / hover / focus / active / disabled / empty / error (nếu áp dụng).
