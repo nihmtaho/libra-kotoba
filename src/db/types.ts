@@ -25,4 +25,5 @@ export interface CreateDeckInput {
   language: Language;
   glyph: string;
   description: string;
+  parentId?: number | null;
 }

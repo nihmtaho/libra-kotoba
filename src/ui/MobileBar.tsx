@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { repositoryLabel } from '../db';
 import { Pill } from './Pill';
 
 const Bar = styled.header`
@@ -55,8 +56,8 @@ export function MobileBar() {
         <Hanko aria-hidden="true">言</Hanko>
         <Name>Kotoba</Name>
       </Brand>
-      <Pill tone="mint" title="Dữ liệu mock trong bộ nhớ">
-        mock
+      <Pill tone="mint" title="Dữ liệu cục bộ trong OPFS">
+        {repositoryLabel}
       </Pill>
     </Bar>
   );
