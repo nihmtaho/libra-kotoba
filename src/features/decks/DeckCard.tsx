@@ -1,16 +1,17 @@
 import styled from 'styled-components';
 import type { DeckWithStats } from '../../db/types';
+import { Button } from '../../ui/Button';
 import { cardStyles } from '../../ui/Card';
+import { Icon } from '../../ui/icons';
+import { IconButton } from '../../ui/IconButton';
 
-const Root = styled.button`
+const Root = styled.article`
   ${cardStyles}
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: 100%;
   padding: 18px;
   color: inherit;
-  text-align: left;
   transition:
     border-color ${({ theme }) => theme.duration.base} ${({ theme }) => theme.ease},
     transform ${({ theme }) => theme.duration.base} ${({ theme }) => theme.ease};
@@ -19,13 +20,20 @@ const Root = styled.button`
     border-color: ${({ theme }) => theme.color.clayLine};
     transform: translateY(-2px);
   }
-
-  &:active {
-    transform: translateY(0);
-  }
 `;
 
-const Top = styled.div`
+const Open = styled.button`
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+`;
+
+const Top = styled.span`
   display: flex;
   align-items: center;
   gap: 12px;
@@ -54,6 +62,7 @@ const Heading = styled.span`
 `;
 
 const Name = styled.span`
+  display: block;
   overflow: hidden;
   color: ${({ theme }) => theme.color.ink};
   font-family: ${({ theme }) => theme.font.serif};
@@ -70,6 +79,16 @@ const Lang = styled.span`
   font-size: 9px;
   letter-spacing: .12em;
   text-transform: uppercase;
+`;
+
+const Parent = styled.span`
+  overflow: hidden;
+  color: ${({ theme }) => theme.color.muted};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: 9px;
+  letter-spacing: .04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const Description = styled.span`
@@ -110,21 +129,38 @@ const Stat = styled.span<{ $tone: 'blue' | 'clay' | 'muted' }>`
   }
 `;
 
+const Actions = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+`;
+
 export interface DeckCardProps {
   deck: DeckWithStats;
+  parentName?: string;
   onOpen: (id: number) => void;
+  onEdit: (deck: DeckWithStats) => void;
+  onDelete: (deck: DeckWithStats) => void;
 }
 
-export function DeckCard({ deck, onOpen }: DeckCardProps) {
+export function DeckCard({ deck, parentName, onOpen, onEdit, onDelete }: DeckCardProps) {
   return (
-    <Root type="button" onClick={() => onOpen(deck.id)}>
+    <Root>
       <Top>
         <Glyph $lang={deck.language} aria-hidden="true">
           {deck.glyph}
         </Glyph>
         <Heading>
-          <Name>{deck.name}</Name>
+          <Open
+            type="button"
+            onClick={() => onOpen(deck.id)}
+            aria-label={`Mở ghi chú: ${deck.name}`}
+          >
+            <Name>{deck.name}</Name>
+          </Open>
           <Lang>{deck.language === 'ja' ? 'tiếng Nhật' : 'tiếng Anh'}</Lang>
+          {parentName ? <Parent>trong {parentName}</Parent> : null}
         </Heading>
       </Top>
       <Description>{deck.description}</Description>
@@ -133,6 +169,14 @@ export function DeckCard({ deck, onOpen }: DeckCardProps) {
         <Stat $tone="clay">{deck.stats.dueCount} đến hạn</Stat>
         <Stat $tone="muted">{deck.stats.totalNotes} ghi chú</Stat>
       </Stats>
+      <Actions>
+        <Button size="sm" variant="ghost" onClick={() => onEdit(deck)}>
+          Sửa
+        </Button>
+        <IconButton label="Xoá bộ thẻ" onClick={() => onDelete(deck)}>
+          <Icon name="trash" />
+        </IconButton>
+      </Actions>
     </Root>
   );
 }

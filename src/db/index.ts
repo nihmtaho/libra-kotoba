@@ -1,6 +1,8 @@
-import { memoryRepository } from './memory';
+import { SqliteRepository } from './sqlite/client';
 
-// The SQLite/OPFS adapter replaces this in the data slice. The UI only knows
-// the Repository interface, so the swap does not touch components.
-export const repository = memoryRepository;
-export const repositoryLabel = 'memory · mock';
+export const repository = new SqliteRepository();
+export const repositoryLabel = 'sqlite · opfs';
+
+export function resetRepository(): void {
+  repository.reset();
+}

@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { repositoryLabel } from '../db';
 import type { Totals } from '../state/decks';
 import type { View } from '../state/ui';
 import { Icon } from './icons';
@@ -161,8 +162,8 @@ export function Rail({ view, onNavigate, totals }: RailProps) {
       </Nav>
 
       <Foot>
-        <Pill tone="mint" title="Dữ liệu mock trong bộ nhớ">
-          memory · mock
+        <Pill tone="mint" title="Dữ liệu cục bộ trong OPFS">
+          {repositoryLabel}
         </Pill>
         <FootRow>
           <Version>v0.1.0</Version>

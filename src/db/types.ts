@@ -25,4 +25,9 @@ export interface CreateDeckInput {
   language: Language;
   glyph: string;
   description: string;
+  parentId?: number | null;
 }
+
+export type UpdateDeckInput = CreateDeckInput;
+
+export type DeleteDeckStrategy = 'cascade' | 'promote';

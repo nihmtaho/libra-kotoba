@@ -9,7 +9,8 @@ export type IconName =
   | 'plus'
   | 'close'
   | 'arrow'
-  | 'search';
+  | 'search'
+  | 'trash';
 
 const paths: Record<IconName, ReactNode> = {
   decks: (
@@ -52,6 +53,14 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="11" cy="11" r="6.5" />
       <path d="m16 16 4 4" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4.5 7h15" />
+      <path d="M9 7V5.5h6V7" />
+      <path d="m7 7 .8 12h8.4L17 7" />
+      <path d="M10 11v5M14 11v5" />
     </>
   ),
 };
