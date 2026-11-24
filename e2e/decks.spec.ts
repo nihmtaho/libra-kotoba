@@ -6,9 +6,13 @@ test('create and reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
 
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('');
   await dialog.getByLabel('Tên bộ thẻ').fill('Ôn thi JLPT N2');
+  await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('Ôn thi JLPT N2');
   await dialog.getByLabel('Ký hiệu').fill('試');
+  await expect(dialog.getByLabel('Ký hiệu')).toHaveValue('試');
   await dialog.getByLabel('Mô tả').fill('Từ vựng và mẫu câu cho kỳ thi N2.');
+  await expect(dialog.getByLabel('Mô tả')).toHaveValue('Từ vựng và mẫu câu cho kỳ thi N2.');
   await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
 
   await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
@@ -34,7 +38,9 @@ test('nested decks', async ({ page }) => {
   async function createDeck(name: string, parentName?: string) {
     await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('');
     await dialog.getByLabel('Tên bộ thẻ').fill(name);
+    await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue(name);
     if (parentName) {
       await dialog.getByRole('combobox', { name: 'Bộ thẻ cha' }).selectOption({ label: parentName });
     }
@@ -76,8 +82,11 @@ test('edit and delete', async ({ page }) => {
   async function createDeck(name: string, description: string, parent?: string) {
     await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('');
     await dialog.getByLabel('Tên bộ thẻ').fill(name);
+    await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue(name);
     await dialog.getByLabel('Mô tả').fill(description);
+    await expect(dialog.getByLabel('Mô tả')).toHaveValue(description);
     if (parent) {
       await dialog.getByRole('combobox', { name: 'Bộ thẻ cha' }).selectOption({ label: parent });
     }
@@ -94,8 +103,11 @@ test('edit and delete', async ({ page }) => {
 
   const editDialog = page.getByRole('dialog');
   await expect(editDialog.getByRole('heading', { name: 'Sửa bộ thẻ' })).toBeVisible();
+  await expect(editDialog.getByLabel('Tên bộ thẻ')).toHaveValue(names.editOld);
   await editDialog.getByLabel('Tên bộ thẻ').fill(names.editNew);
+  await expect(editDialog.getByLabel('Tên bộ thẻ')).toHaveValue(names.editNew);
   await editDialog.getByLabel('Mô tả').fill('Mô tả mới');
+  await expect(editDialog.getByLabel('Mô tả')).toHaveValue('Mô tả mới');
   await editDialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
 
   await expect(editDialog).toBeHidden();

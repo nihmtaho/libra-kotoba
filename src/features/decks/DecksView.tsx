@@ -121,18 +121,22 @@ export function DecksView() {
         )}
       </Section>
 
-      <DeckDialog
-        open={formOpen}
-        decks={decks}
-        deck={editingDeck}
-        onClose={() => setFormOpen(false)}
-      />
-      <DeleteDeckDialog
-        open={Boolean(deletingDeck)}
-        deck={deletingDeck}
-        childCount={childCount}
-        onClose={() => setDeletingDeck(null)}
-      />
+      {formOpen ? (
+        <DeckDialog
+          open
+          decks={decks}
+          deck={editingDeck}
+          onClose={() => setFormOpen(false)}
+        />
+      ) : null}
+      {deletingDeck ? (
+        <DeleteDeckDialog
+          open
+          deck={deletingDeck}
+          childCount={childCount}
+          onClose={() => setDeletingDeck(null)}
+        />
+      ) : null}
     </>
   );
 }

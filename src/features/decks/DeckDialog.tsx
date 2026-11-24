@@ -95,11 +95,11 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
   const nameRef = useRef<HTMLInputElement>(null);
   const createDeck = useSetAtom(createDeckAtom);
   const updateDeck = useSetAtom(updateDeckAtom);
-  const [name, setName] = useState('');
-  const [language, setLanguage] = useState<Language>('ja');
-  const [glyph, setGlyph] = useState('会');
-  const [description, setDescription] = useState('');
-  const [parentId, setParentId] = useState<number | null>(null);
+  const [name, setName] = useState(deck?.name ?? '');
+  const [language, setLanguage] = useState<Language>(deck?.language ?? 'ja');
+  const [glyph, setGlyph] = useState(deck?.glyph ?? '会');
+  const [description, setDescription] = useState(deck?.description ?? '');
+  const [parentId, setParentId] = useState<number | null>(deck?.parentId ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,16 +120,6 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
       dialog.close();
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    setName(deck?.name ?? '');
-    setLanguage(deck?.language ?? 'ja');
-    setGlyph(deck?.glyph ?? '会');
-    setDescription(deck?.description ?? '');
-    setParentId(deck?.parentId ?? null);
-    setError(null);
-  }, [open, deck]);
 
   function changeLanguage(next: Language) {
     setLanguage(next);
