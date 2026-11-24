@@ -165,3 +165,30 @@ test('edit and delete', async ({ page }) => {
   await guardDialog.getByRole('button', { name: 'Huỷ' }).click();
   await expect(guardDialog).toBeHidden();
 });
+
+test('persistence warning', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.storage.persist = () => Promise.resolve(false);
+  });
+
+  await page.goto('/');
+
+  const warning = page.getByRole('status');
+  await expect(warning).toContainText('không giữ dữ liệu lâu dài');
+
+  const create = page.getByRole('button', { name: 'Tạo bộ thẻ' }).first();
+  await expect(create).toBeEnabled();
+  await create.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('storage error', async ({ page }) => {
+  await page.route('**/worker.ts*', (route) => route.abort());
+
+  await page.goto('/');
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Không mở được dữ liệu cục bộ.');
+  await expect(alert.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Điều hướng chính' })).toBeVisible();
+});

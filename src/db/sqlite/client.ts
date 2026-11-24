@@ -48,6 +48,12 @@ export class SqliteRepository implements Repository {
     await this.request<null>({ type: 'deleteDeck', deckId: id, strategy });
   }
 
+  reset(): void {
+    this.worker?.terminate();
+    this.fail(new Error('SQLite worker đã được khởi động lại.'));
+    this.worker = undefined;
+  }
+
   private request<T>(payload: WorkerRequestPayload): Promise<T> {
     const worker = this.ensureWorker();
     const id = this.nextRequestId++;

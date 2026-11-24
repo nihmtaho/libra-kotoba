@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import { repository } from '../db';
+import { repository, resetRepository } from '../db';
 import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, UpdateDeckInput } from '../db/types';
 
 export interface Totals {
@@ -32,6 +32,27 @@ export function totalsOf(decks: DeckWithStats[]): Totals {
 export const totalsAtom = atom<Totals>(emptyTotals);
 
 export const dbVersionAtom = atom(0);
+
+export type PersistenceState = 'unknown' | 'granted' | 'denied';
+
+export const persistenceAtom = atom<PersistenceState>('unknown');
+
+export const requestPersistAtom = atom(null, async (_get, set) => {
+  try {
+    if (!navigator.storage?.persist) {
+      set(persistenceAtom, 'denied');
+      return;
+    }
+    set(persistenceAtom, (await navigator.storage.persist()) ? 'granted' : 'denied');
+  } catch {
+    set(persistenceAtom, 'denied');
+  }
+});
+
+export const retryDecksAtom = atom(null, (_get, set) => {
+  resetRepository();
+  set(dbVersionAtom, (version) => version + 1);
+});
 
 export const decksAtom = atom(async (get) => {
   get(dbVersionAtom);
