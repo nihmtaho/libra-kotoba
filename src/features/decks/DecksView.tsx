@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { useAtomValue, useSetAtom } from 'jotai';
+import styled from 'styled-components';
+import { decksAtom, totalsOf } from '../../state/decks';
+import { currentDeckIdAtom, viewAtom } from '../../state/ui';
+import { Button } from '../../ui/Button';
+import { EmptyState } from '../../ui/EmptyState';
+import { PageHeader } from '../../ui/PageHeader';
+import { DeckCard } from './DeckCard';
+import { DeckDialog } from './DeckDialog';
+import { TodayPanel } from './TodayPanel';
+
+const Section = styled.section`
+  margin-top: 32px;
+`;
+
+const SectionHead = styled.div`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    color: ${({ theme }) => theme.color.ink};
+    font-family: ${({ theme }) => theme.font.serif};
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+`;
+
+const Muted = styled.span`
+  color: ${({ theme }) => theme.color.muted};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+`;
+
+const Grid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+`;
+
+export function DecksView() {
+  const decks = useAtomValue(decksAtom);
+  const setView = useSetAtom(viewAtom);
+  const setCurrentDeck = useSetAtom(currentDeckIdAtom);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const totals = totalsOf(decks);
+  const hasDecks = decks.length > 0;
+
+  function openDeck(id: number) {
+    setCurrentDeck(id);
+    setView('notes');
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="thư viện"
+        title="Bộ thẻ"
+        meta={`${decks.length} bộ thẻ · ${totals.totalNotes} ghi chú`}
+        actions={hasDecks ? <Button onClick={() => setDialogOpen(true)}>Tạo bộ thẻ</Button> : undefined}
+      />
+
+      <TodayPanel totals={totals} />
+
+      <Section>
+        <SectionHead>
+          <h2>Bộ thẻ</h2>
+          <Muted>{hasDecks ? `${decks.length} bộ` : 'chưa có'}</Muted>
+        </SectionHead>
+
+        {!hasDecks ? (
+          <EmptyState
+            title="Chưa có bộ thẻ."
+            description="Tạo bộ thẻ đầu tiên để bắt đầu."
+            action={<Button onClick={() => setDialogOpen(true)}>Tạo bộ thẻ</Button>}
+          />
+        ) : (
+          <Grid>
+            {decks.map((deck) => (
+              <DeckCard key={deck.id} deck={deck} onOpen={openDeck} />
+            ))}
+          </Grid>
+        )}
+      </Section>
+
+      <DeckDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+    </>
+  );
+}
