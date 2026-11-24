@@ -3,14 +3,12 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { DecksView } from './features/decks/DecksView';
 import { ComingSoon } from './features/study/ComingSoon';
-import { decksAtom, totalsOf } from './state/decks';
+import { totalsAtom } from './state/decks';
 import { viewAtom } from './state/ui';
 import { AppShell } from './ui/AppShell';
 
-const LoadingScreen = styled.main`
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
+const ViewLoading = styled.div`
+  padding: 28px 0;
   color: ${({ theme }) => theme.color.muted};
   font-family: ${({ theme }) => theme.font.mono};
   font-size: 10px;
@@ -18,22 +16,16 @@ const LoadingScreen = styled.main`
   text-transform: uppercase;
 `;
 
-function AppContent() {
+export default function App() {
   const view = useAtomValue(viewAtom);
   const setView = useSetAtom(viewAtom);
-  const decks = useAtomValue(decksAtom);
+  const totals = useAtomValue(totalsAtom);
 
   return (
-    <AppShell view={view} onNavigate={setView} totals={totalsOf(decks)}>
-      {view === 'decks' ? <DecksView /> : <ComingSoon view={view} />}
+    <AppShell view={view} onNavigate={setView} totals={totals}>
+      <Suspense fallback={<ViewLoading aria-busy="true">Đang mở Kotoba…</ViewLoading>}>
+        {view === 'decks' ? <DecksView /> : <ComingSoon view={view} />}
+      </Suspense>
     </AppShell>
-  );
-}
-
-export default function App() {
-  return (
-    <Suspense fallback={<LoadingScreen aria-busy="true">Đang mở Kotoba…</LoadingScreen>}>
-      <AppContent />
-    </Suspense>
   );
 }

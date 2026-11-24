@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
-import { decksAtom, totalsOf } from '../../state/decks';
+import type { DeckWithStats } from '../../db/types';
+import { decksAtom, totalsAtom, totalsOf } from '../../state/decks';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
 import { DeckCard } from './DeckCard';
 import { DeckDialog } from './DeckDialog';
+import { DeleteDeckDialog } from './DeleteDeckDialog';
 import { TodayPanel } from './TodayPanel';
 
 const Section = styled.section`
@@ -49,10 +51,30 @@ export function DecksView() {
   const decks = useAtomValue(decksAtom);
   const setView = useSetAtom(viewAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const setTotals = useSetAtom(totalsAtom);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingDeck, setEditingDeck] = useState<DeckWithStats | null>(null);
+  const [deletingDeck, setDeletingDeck] = useState<DeckWithStats | null>(null);
 
-  const totals = totalsOf(decks);
+  const totals = useMemo(() => totalsOf(decks), [decks]);
   const hasDecks = decks.length > 0;
+
+  useEffect(() => {
+    setTotals(totals);
+  }, [setTotals, totals]);
+  const childCount = deletingDeck
+    ? decks.filter((deck) => deck.parentId === deletingDeck.id).length
+    : 0;
+
+  function openCreate() {
+    setEditingDeck(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(deck: DeckWithStats) {
+    setEditingDeck(deck);
+    setFormOpen(true);
+  }
 
   function openDeck(id: number) {
     setCurrentDeck(id);
@@ -65,7 +87,7 @@ export function DecksView() {
         eyebrow="thư viện"
         title="Bộ thẻ"
         meta={`${decks.length} bộ thẻ · ${totals.totalNotes} ghi chú`}
-        actions={hasDecks ? <Button onClick={() => setDialogOpen(true)}>Tạo bộ thẻ</Button> : undefined}
+        actions={hasDecks ? <Button onClick={openCreate}>Tạo bộ thẻ</Button> : undefined}
       />
 
       <TodayPanel totals={totals} />
@@ -80,18 +102,35 @@ export function DecksView() {
           <EmptyState
             title="Chưa có bộ thẻ."
             description="Tạo bộ thẻ đầu tiên để bắt đầu."
-            action={<Button onClick={() => setDialogOpen(true)}>Tạo bộ thẻ</Button>}
+            action={<Button onClick={openCreate}>Tạo bộ thẻ</Button>}
           />
         ) : (
           <Grid>
             {decks.map((deck) => (
-              <DeckCard key={deck.id} deck={deck} onOpen={openDeck} />
+              <DeckCard
+                key={deck.id}
+                deck={deck}
+                onOpen={openDeck}
+                onEdit={openEdit}
+                onDelete={setDeletingDeck}
+              />
             ))}
           </Grid>
         )}
       </Section>
 
-      <DeckDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <DeckDialog
+        open={formOpen}
+        decks={decks}
+        deck={editingDeck}
+        onClose={() => setFormOpen(false)}
+      />
+      <DeleteDeckDialog
+        open={Boolean(deletingDeck)}
+        deck={deletingDeck}
+        childCount={childCount}
+        onClose={() => setDeletingDeck(null)}
+      />
     </>
   );
 }

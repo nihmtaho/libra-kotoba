@@ -11,9 +11,118 @@ test('create and reload', async ({ page }) => {
   await dialog.getByLabel('Mô tả').fill('Từ vựng và mẫu câu cho kỳ thi N2.');
   await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
 
-  await expect(page.getByText('Ôn thi JLPT N2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
 
   await page.reload();
 
-  await expect(page.getByText('Ôn thi JLPT N2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
+});
+
+test('edit and delete', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const names = {
+    editOld: `Bộ thẻ sửa ${stamp}`,
+    editNew: `Bộ thẻ đã sửa ${stamp}`,
+    plain: `Bộ thẻ xoá ${stamp}`,
+    promoteParent: `Cha promote ${stamp}`,
+    promoteChild: `Con promote ${stamp}`,
+    cascadeParent: `Cha cascade ${stamp}`,
+    cascadeChild: `Con cascade ${stamp}`,
+    guardParent: `Cha guard ${stamp}`,
+    guardChild: `Con guard ${stamp}`,
+  };
+
+  const card = (name: string) => page.getByRole('article').filter({ hasText: name });
+
+  async function createDeck(name: string, description: string, parent?: string) {
+    await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Tên bộ thẻ').fill(name);
+    await dialog.getByLabel('Mô tả').fill(description);
+    if (parent) {
+      await dialog.getByRole('combobox', { name: 'Bộ thẻ cha' }).selectOption({ label: parent });
+    }
+    await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card(name)).toBeVisible();
+  }
+
+  await page.goto('/');
+
+  // Create → edit name/description → reload.
+  await createDeck(names.editOld, 'Mô tả cũ');
+  await card(names.editOld).getByRole('button', { name: 'Sửa', exact: true }).click();
+
+  const editDialog = page.getByRole('dialog');
+  await expect(editDialog.getByRole('heading', { name: 'Sửa bộ thẻ' })).toBeVisible();
+  await editDialog.getByLabel('Tên bộ thẻ').fill(names.editNew);
+  await editDialog.getByLabel('Mô tả').fill('Mô tả mới');
+  await editDialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
+
+  await expect(editDialog).toBeHidden();
+  await expect(card(names.editNew)).toContainText('Mô tả mới');
+  await expect(card(names.editOld)).toHaveCount(0);
+
+  await page.reload();
+  await expect(card(names.editNew)).toContainText('Mô tả mới');
+
+  // Delete a deck with no children.
+  await createDeck(names.plain, 'Bộ thẻ không có con');
+  await card(names.plain).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+
+  const deleteDialog = page.getByRole('dialog');
+  await expect(deleteDialog.getByRole('heading', { name: 'Xoá bộ thẻ?' })).toBeVisible();
+  await expect(deleteDialog.getByRole('button', { name: 'Huỷ' })).toBeVisible();
+  await expect(deleteDialog.getByRole('button', { name: 'Xoá luôn deck con' })).toHaveCount(0);
+  await deleteDialog.getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+
+  await expect(deleteDialog).toBeHidden();
+  await expect(card(names.plain)).toHaveCount(0);
+
+  // Parent + child: delete parent, promote the child, reload.
+  await createDeck(names.promoteParent, 'Cha promote');
+  await createDeck(names.promoteChild, 'Con promote', names.promoteParent);
+
+  await card(names.promoteParent).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+  await expect(deleteDialog.getByRole('button', { name: 'Chuyển deck con lên cấp trên' })).toBeVisible();
+  await expect(deleteDialog.getByRole('button', { name: 'Xoá luôn deck con' })).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Chuyển deck con lên cấp trên' }).click();
+
+  await expect(deleteDialog).toBeHidden();
+  await expect(card(names.promoteParent)).toHaveCount(0);
+  await expect(card(names.promoteChild)).toBeVisible();
+
+  await page.reload();
+  await expect(card(names.promoteChild)).toBeVisible();
+  await expect(card(names.promoteParent)).toHaveCount(0);
+
+  // Parent + child: delete parent and the whole subtree.
+  await createDeck(names.cascadeParent, 'Cha cascade');
+  await createDeck(names.cascadeChild, 'Con cascade', names.cascadeParent);
+
+  await card(names.cascadeParent).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+  await deleteDialog.getByRole('button', { name: 'Xoá luôn deck con' }).click();
+
+  await expect(deleteDialog).toBeHidden();
+  await expect(card(names.cascadeParent)).toHaveCount(0);
+  await expect(card(names.cascadeChild)).toHaveCount(0);
+
+  await page.reload();
+  await expect(card(names.cascadeParent)).toHaveCount(0);
+  await expect(card(names.cascadeChild)).toHaveCount(0);
+
+  // Editing a parent must not offer itself or its child as the parent.
+  await createDeck(names.guardParent, 'Cha guard');
+  await createDeck(names.guardChild, 'Con guard', names.guardParent);
+
+  await card(names.guardParent).getByRole('button', { name: 'Sửa', exact: true }).click();
+  const guardDialog = page.getByRole('dialog');
+  const parentSelect = guardDialog.getByRole('combobox', { name: 'Bộ thẻ cha' });
+
+  await expect(parentSelect.getByRole('option', { name: names.guardParent, exact: true })).toHaveCount(0);
+  await expect(parentSelect.getByRole('option', { name: names.guardChild, exact: true })).toHaveCount(0);
+  await expect(parentSelect.getByRole('option', { name: 'Không có (bộ thẻ gốc)' })).toHaveCount(1);
+
+  await guardDialog.getByRole('button', { name: 'Huỷ' }).click();
+  await expect(guardDialog).toBeHidden();
 });

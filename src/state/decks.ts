@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { repository } from '../db';
-import type { CreateDeckInput, DeckWithStats } from '../db/types';
+import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, UpdateDeckInput } from '../db/types';
 
 export interface Totals {
   deckCount: number;
@@ -28,6 +28,8 @@ export function totalsOf(decks: DeckWithStats[]): Totals {
   );
 }
 
+export const totalsAtom = atom<Totals>(emptyTotals);
+
 export const dbVersionAtom = atom(0);
 
 export const decksAtom = atom(async (get) => {
@@ -40,3 +42,20 @@ export const createDeckAtom = atom(null, async (_get, set, input: CreateDeckInpu
   set(dbVersionAtom, (version) => version + 1);
   return deck;
 });
+
+export const updateDeckAtom = atom(
+  null,
+  async (_get, set, id: number, input: UpdateDeckInput) => {
+    const deck = await repository.updateDeck(id, input);
+    set(dbVersionAtom, (version) => version + 1);
+    return deck;
+  },
+);
+
+export const deleteDeckAtom = atom(
+  null,
+  async (_get, set, id: number, strategy: DeleteDeckStrategy) => {
+    await repository.deleteDeck(id, strategy);
+    set(dbVersionAtom, (version) => version + 1);
+  },
+);
