@@ -5,20 +5,20 @@ spec: ../specs/deck-management.md
 ---
 # Quản lý bộ thẻ trên SQLite
 
-Stopped at: T1 + T3a in progress; T2, T3b, T4 queued
+Stopped at: T1 in progress; T3a done; T2, T3b, T4 queued
 
 ## Checkpoint — after T1
 `npm run test:e2e -- --grep "create and reload"` và `npm run build` xanh. Tạo bộ thẻ trong browser, reload, bộ thẻ vẫn còn.
 
 - [ ] **T1 — SQLite worker + create/reload**
       Done means: `npm run test:e2e -- --grep "create and reload"` pass; `npm run build` pass; bộ thẻ tạo trong browser còn sau reload; DB mới chạy migration 1 và mở lại không chạy lại.
-      Touches: `src/db/sqlite/`, `src/db/migrations.ts`, `src/db/repository.ts`, `src/db/types.ts`, `src/db/index.ts`, `src/state/decks.ts`, `package.json`, `playwright.config.ts`, `e2e/decks.spec.ts`
+      Touches: `src/db/sqlite/`, `src/db/migrations.ts`, `src/db/repository.ts`, `src/db/types.ts`, `src/db/index.ts`, `src/state/decks.ts`, `package.json`, `vite.config.ts`, `playwright.config.ts`, `e2e/decks.spec.ts`
       Read-only: `src/db/schema.sql`
 - [ ] **T2 — Sửa, xoá, xác nhận**
       Done means: `npm run test:e2e -- --grep "edit and delete"` pass; sửa → reload thấy giá trị mới; xoá có con cho chọn `cascade`/`promote`; chọn cha là chính nó/con bị chặn; danh sách cập nhật ngay.
       Touches: `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/db/repository.ts`, `src/db/types.ts`, `src/state/decks.ts`, `src/features/decks/DeckDialog.tsx`, `src/features/decks/DeleteDeckDialog.tsx`, `src/features/decks/DecksView.tsx`, `e2e/decks.spec.ts`
       Depends on: T1
-- [ ] **T3a — Query thống kê gộp + fixture sqlite3**
+- [x] **T3a — Query thống kê gộp + fixture sqlite3**
       Done means: `bash scripts/check-deck-stats.sh` pass; query cha = tổng con; schema chạy hai lần vẫn version 1.
       Touches: `src/db/queries/deck-stats.sql`, `scripts/check-deck-stats.sh`
 - [ ] **T3b — Bộ thẻ con + thống kê gộp trong app**

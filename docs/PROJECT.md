@@ -33,7 +33,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
-| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | create only; memory adapter; T1 + T3a in progress | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
+| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | create only; memory adapter; T1 in progress, T3a done | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
 | Notes, tags, search, furigana, note types (NOTE-1–9) | planned | not started | `docs/prd/PRD.md` §2.2 |
 | Flashcards, two directions, 4-grade review (STUDY-1–4) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Cell typing and free typing (STUDY-5–13) | planned | not started | `docs/prd/PRD.md` §2.3 |
