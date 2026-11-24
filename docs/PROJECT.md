@@ -20,7 +20,7 @@ No app exists yet; the only runnable artifact is the static mockup.
 | Path | What it does | Where it breaks |
 |---|---|---|
 | `docs/prd/PRD.md` | Feature contract, data model, stack and acceptance IDs (DECK, NOTE, STUDY, SRS, ...). | §6 open questions still block phase order; code must cite the IDs instead of drifting. |
-| `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Kotoba OS design rules, component contracts and browser styleguide. | Its token names differ from the PRD's mockup tokens; the static styleguide does not enforce the contracts in code. |
+| `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Source of truth for UI: design rules, component contracts and live browser styleguide. | Rules are prose; the static styleguide does not enforce them in code, so app components can drift unless checked. |
 | `docs/kotoba_deck/index.html`, `style.css` | Visual reference: paper theme, left rail, five views, dialogs. | Hand-written CSS with CSS variables; the app must rebuild it with styled-components, not paste it. |
 | `docs/kotoba_deck/app.js` | Demo deck/note CRUD dialogs, view routing, toasts, speech, `localStorage`. | No SQLite and no FSRS; data is a single JSON blob. |
 | `docs/kotoba_deck/typing.js` | Mockup romaji→kana converter and cell/free typing checks. | Custom converter; the app is specified to use wanakana and real IME handling. |
@@ -55,6 +55,7 @@ All product features are planned; no application code exists. Status comes from 
 - Local-first: no account, no cloud, no third-party analytics; sync is optional and off by default (PRD §1.2, SYNC-2). Privacy and offline use are the product.
 - SQLite WASM on OPFS (`opfs-sahpool`, inside a worker) now, behind a repository interface shared with Tauri's file-backed SQLite (DATA-1, DESK-2/3). One schema, two hosts.
 - React + TypeScript + Vite, styled-components v6, Jotai; no third-party UI kit (PRD §5, UI-1). The design is bespoke and must work offline.
+- `docs/design/DESIGN.md` is the source of truth for UI; `COMPONENTS.md` and `styleguide.html` are its component contracts and live reference. Tokens mirror `docs/kotoba_deck/style.css` and port to `theme.ts`, so the app follows one design source.
 - FSRS through `ts-fsrs`; every study mode maps its result to a rating and writes `review_logs` (SRS-1, STUDY-21). One scheduler for all modes.
 - Note fields and card templates are JSON (NOTE-6). Adding a language must not require a schema migration.
 - UI copy is Vietnamese; study content is Japanese and English (PRD header). The audience is Vietnamese speakers learning those languages.
@@ -64,5 +65,5 @@ All product features are planned; no application code exists. Status comes from 
 ## Next
 
 1. Settle the phase order (PRD §6.1) and record it here; the PRD says this must happen before coding.
-2. Scaffold Vite + React + TypeScript with styled-components and Jotai on `feature/app-shell`; port `theme.ts`, `GlobalStyle`, `AppShell` and `Rail` from the mockup, with no data layer yet.
+2. Scaffold Vite + React + TypeScript with styled-components and Jotai on `feature/app-shell`; port `theme.ts`, `GlobalStyle`, `AppShell` and `Rail` from `docs/kotoba_deck/style.css` following `docs/design/DESIGN.md`, with no data layer yet.
 3. Start the first feature slice named by that order on a `feature/**` branch from `develop`.

@@ -327,7 +327,7 @@ App **tự xây toàn bộ component bằng styled-components**. Không dùng th
 | Mã | Yêu cầu |
 |---|---|
 | UI-1 | Dùng `styled-components` v6 với TypeScript; mọi style nằm cùng file với component. |
-| UI-2 | **Design tokens** định nghĩa một lần trong `theme.ts` và cấp qua `ThemeProvider`: màu (`paper`, `card`, `ink`, `shu` (đỏ son), `ai` (xanh chàm), `matcha`, `line`...), font (serif cho chữ Nhật và tiêu đề, sans cho UI, mono cho ô gõ), bo góc, bóng, khoảng cách. Lấy từ biến CSS của mockup. |
+| UI-2 | **Design tokens** định nghĩa một lần trong `theme.ts` và cấp qua `ThemeProvider`: màu, font, bo góc, bóng, khoảng cách. Nguồn chuẩn là `docs/design/DESIGN.md` §3–§5; token gốc lấy từ `docs/kotoba_deck/style.css`. |
 | UI-3 | `createGlobalStyle` cho reset, nền giấy và font hệ thống. Không tải font từ bên ngoài, để app chạy offline. |
 | UI-4 | Biến thể component dùng **transient props** (`$variant`, `$size`, `$state`) để prop không bị đẩy xuống DOM. |
 | UI-5 | Component kế thừa bằng `styled(Base)` (ví dụ `PrimaryButton = styled(Button)`), không sao chép style. |
