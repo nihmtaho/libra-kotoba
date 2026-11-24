@@ -11,10 +11,10 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Install: `npm install`
 - Dev: `npm run dev` → http://localhost:5173
 - Build: `npm run build` (TypeScript + Vite)
-- Tests: `npm run test:e2e` (Playwright: create/reload, edit/delete).
+- Tests: `npm run test:e2e` (Playwright: create/reload, nested decks, edit/delete).
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
-- "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (create/reload, edit/delete) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, edit and delete dialogs fit, no console errors, `scrollWidth` 390; keyboard skip link and dialog flow work. SQLite runs on OPFS; memory is a test double only.
+- "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (create/reload, nested decks, edit/delete) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, edit and delete dialogs fit, no console errors, `scrollWidth` 390; keyboard skip link and dialog flow work. SQLite runs on OPFS; memory is a test double only.
 
 ## Module map
 
@@ -24,8 +24,8 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Source of truth for UI: design rules, component contracts and live browser styleguide. | Rules are prose; the static styleguide does not enforce them in code, so app components can drift unless checked. |
 | `docs/kotoba_deck/*` | Interactive HTML mockup: shell, study loops, mascot. | Reference only: hand-written JS/CSS, `localStorage` and fake FSRS; not the app. |
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
-| `src/features/` | Deck list, create/edit/delete dialogs and confirmation; notes and study views are placeholders. | No nesting labels or stats yet; study is still a placeholder. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface, SQLite/OPFS worker/client, migrations, schema and stats query. | List/create/edit/delete are wired; nesting aggregation and persistence guardrails are pending. |
+| `src/features/` | Deck list, create/edit/delete dialogs, confirmation and nested parent label; notes and study views are placeholders. | No note/card UI yet, so nonzero aggregate counts are only proven by `check-deck-stats.sh`; study is a placeholder. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface, SQLite/OPFS worker/client, migrations, schema and stats query. | List/create/edit/delete, nesting and aggregate stats are wired; persistence guardrails are pending. |
 
 ## Features
 
@@ -33,7 +33,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
-| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | create + persist + edit/delete; no nesting/stats; T3b next | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
+| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | create + persist + edit/delete + nesting/stats; T4 next | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
 | Notes, tags, search, furigana, note types (NOTE-1–9) | planned | not started | `docs/prd/PRD.md` §2.2 |
 | Flashcards, two directions, 4-grade review (STUDY-1–4) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Cell typing and free typing (STUDY-5–13) | planned | not started | `docs/prd/PRD.md` §2.3 |
@@ -65,6 +65,6 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Execute `docs/tasks/deck-management.md` at T3b: nested decks and aggregate stats, then T4 guardrails.
+1. Execute `docs/tasks/deck-management.md` at T4: `storage.persist`, OPFS/worker error UX and no silent memory fallback.
 2. After it ships, write the notes spec (NOTE-1–9) and its task plan.
 3. After notes, wire the flashcard study loop to `ts-fsrs`, then typing and cloze.
