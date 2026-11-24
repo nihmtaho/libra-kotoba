@@ -5,12 +5,12 @@ spec: ../specs/deck-management.md
 ---
 # Quản lý bộ thẻ trên SQLite
 
-Stopped at: T1 in progress; T3a done; T2, T3b, T4 queued
+Stopped at: T1 and T3a done; T2 next; T3b, T4 queued
 
 ## Checkpoint — after T1
 `npm run test:e2e -- --grep "create and reload"` và `npm run build` xanh. Tạo bộ thẻ trong browser, reload, bộ thẻ vẫn còn.
 
-- [ ] **T1 — SQLite worker + create/reload**
+- [x] **T1 — SQLite worker + create/reload**
       Done means: `npm run test:e2e -- --grep "create and reload"` pass; `npm run build` pass; bộ thẻ tạo trong browser còn sau reload; DB mới chạy migration 1 và mở lại không chạy lại.
       Touches: `src/db/sqlite/`, `src/db/migrations.ts`, `src/db/repository.ts`, `src/db/types.ts`, `src/db/index.ts`, `src/state/decks.ts`, `package.json`, `vite.config.ts`, `playwright.config.ts`, `e2e/decks.spec.ts`
       Read-only: `src/db/schema.sql`
