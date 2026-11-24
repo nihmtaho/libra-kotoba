@@ -57,6 +57,7 @@ export function DecksView() {
   const [deletingDeck, setDeletingDeck] = useState<DeckWithStats | null>(null);
 
   const totals = useMemo(() => totalsOf(decks), [decks]);
+  const deckNames = useMemo(() => new Map(decks.map((deck) => [deck.id, deck.name])), [decks]);
   const hasDecks = decks.length > 0;
 
   useEffect(() => {
@@ -110,6 +111,7 @@ export function DecksView() {
               <DeckCard
                 key={deck.id}
                 deck={deck}
+                parentName={deck.parentId === null ? undefined : deckNames.get(deck.parentId)}
                 onOpen={openDeck}
                 onEdit={openEdit}
                 onDelete={setDeletingDeck}

@@ -7,6 +7,9 @@ export interface DeckRecord {
   glyph: string | null;
   description: string | null;
   parentId: number | null;
+  newCount: number;
+  dueCount: number;
+  totalNotes: number;
 }
 
 export type WorkerRequestPayload =

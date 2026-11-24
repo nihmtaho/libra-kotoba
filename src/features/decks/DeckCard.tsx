@@ -81,6 +81,16 @@ const Lang = styled.span`
   text-transform: uppercase;
 `;
 
+const Parent = styled.span`
+  overflow: hidden;
+  color: ${({ theme }) => theme.color.muted};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: 9px;
+  letter-spacing: .04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
 const Description = styled.span`
   display: -webkit-box;
   min-height: 38px;
@@ -128,12 +138,13 @@ const Actions = styled.div`
 
 export interface DeckCardProps {
   deck: DeckWithStats;
+  parentName?: string;
   onOpen: (id: number) => void;
   onEdit: (deck: DeckWithStats) => void;
   onDelete: (deck: DeckWithStats) => void;
 }
 
-export function DeckCard({ deck, onOpen, onEdit, onDelete }: DeckCardProps) {
+export function DeckCard({ deck, parentName, onOpen, onEdit, onDelete }: DeckCardProps) {
   return (
     <Root>
       <Top>
@@ -149,6 +160,7 @@ export function DeckCard({ deck, onOpen, onEdit, onDelete }: DeckCardProps) {
             <Name>{deck.name}</Name>
           </Open>
           <Lang>{deck.language === 'ja' ? 'tiếng Nhật' : 'tiếng Anh'}</Lang>
+          {parentName ? <Parent>trong {parentName}</Parent> : null}
         </Heading>
       </Top>
       <Description>{deck.description}</Description>

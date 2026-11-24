@@ -1,6 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
+import deckStatsSql from '../queries/deck-stats.sql?raw';
 import { runMigrations } from '../migrations';
 import type { CreateDeckInput, DeleteDeckStrategy, UpdateDeckInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
@@ -31,22 +32,43 @@ function database(): Promise<Database> {
   return dbPromise;
 }
 
-function toRecord(row: Record<string, SqlValue>): DeckRecord {
+interface StatCounts {
+  newCount: number;
+  dueCount: number;
+  totalNotes: number;
+}
+
+function deckStats(db: Database): Map<number, StatCounts> {
+  const rows = db.selectObjects(deckStatsSql, [Date.now()]);
+  return new Map(rows.map((row) => [
+    Number(row.deck_id),
+    {
+      newCount: Number(row.new_count),
+      dueCount: Number(row.due_count),
+      totalNotes: Number(row.total_notes),
+    },
+  ]));
+}
+
+function toRecord(row: Record<string, SqlValue>, stats: Map<number, StatCounts>): DeckRecord {
+  const id = Number(row.id);
   return {
-    id: Number(row.id),
+    id,
     name: String(row.name ?? ''),
     language: row.language === 'en' ? 'en' : 'ja',
     glyph: row.glyph == null ? null : String(row.glyph),
     description: row.description == null ? null : String(row.description),
     parentId: row.parent_id == null ? null : Number(row.parent_id),
+    ...(stats.get(id) ?? { newCount: 0, dueCount: 0, totalNotes: 0 }),
   };
 }
 
 const deckColumns = 'id, name, language, glyph, description, parent_id';
 
 function listDecks(db: Database): DeckRecord[] {
+  const stats = deckStats(db);
   const rows = db.selectObjects(`SELECT ${deckColumns} FROM decks ORDER BY id`);
-  return rows.map(toRecord);
+  return rows.map((row) => toRecord(row, stats));
 }
 
 function createDeck(db: Database, input: CreateDeckInput): DeckRecord {
@@ -66,14 +88,10 @@ function createDeck(db: Database, input: CreateDeckInput): DeckRecord {
     ],
   });
 
-  return {
-    id: Number(db.selectValue('SELECT last_insert_rowid()')),
-    name: input.name,
-    language: input.language,
-    glyph: input.glyph,
-    description: input.description,
-    parentId: input.parentId ?? null,
-  };
+  const id = Number(db.selectValue('SELECT last_insert_rowid()'));
+  const row = db.selectObject(`SELECT ${deckColumns} FROM decks WHERE id = ?`, [id]);
+  if (!row) throw new Error('Không tìm thấy bộ thẻ.');
+  return toRecord(row, deckStats(db));
 }
 
 function isInSubtree(db: Database, deckId: number, candidateId: number): boolean {
@@ -112,7 +130,7 @@ function updateDeck(db: Database, deckId: number, input: UpdateDeckInput): DeckR
 
   const row = db.selectObject(`SELECT ${deckColumns} FROM decks WHERE id = ?`, [deckId]);
   if (!row) throw new Error('Không tìm thấy bộ thẻ.');
-  return toRecord(row);
+  return toRecord(row, deckStats(db));
 }
 
 function deleteDeck(db: Database, deckId: number, strategy: DeleteDeckStrategy): void {

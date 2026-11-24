@@ -17,9 +17,9 @@ function toDeck(record: DeckRecord): DeckWithStats {
     parentId: record.parentId,
     stats: {
       deckId: record.id,
-      newCount: 0,
-      dueCount: 0,
-      totalNotes: 0,
+      newCount: record.newCount,
+      dueCount: record.dueCount,
+      totalNotes: record.totalNotes,
     },
   };
 }

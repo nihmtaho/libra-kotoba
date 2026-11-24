@@ -18,6 +18,43 @@ test('create and reload', async ({ page }) => {
   await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
 });
 
+test('nested decks', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  const stamp = Date.now().toString(36);
+  const parent = `Bộ thẻ cha ${stamp}`;
+  const child = `Bộ thẻ con ${stamp}`;
+  const card = (name: string) => page.getByRole('article').filter({
+    has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
+  });
+
+  async function createDeck(name: string, parentName?: string) {
+    await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Tên bộ thẻ').fill(name);
+    if (parentName) {
+      await dialog.getByRole('combobox', { name: 'Bộ thẻ cha' }).selectOption({ label: parentName });
+    }
+    await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await page.goto('/');
+  await createDeck(parent);
+  await createDeck(child, parent);
+
+  await expect(card(child)).toContainText(`trong ${parent}`);
+
+  await page.reload();
+  await expect(card(child)).toContainText(`trong ${parent}`);
+  await expect(card(parent)).toBeVisible();
+
+  expect(consoleErrors).toEqual([]);
+});
+
 test('edit and delete', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const names = {
@@ -32,7 +69,9 @@ test('edit and delete', async ({ page }) => {
     guardChild: `Con guard ${stamp}`,
   };
 
-  const card = (name: string) => page.getByRole('article').filter({ hasText: name });
+  const card = (name: string) => page.getByRole('article').filter({
+    has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
+  });
 
   async function createDeck(name: string, description: string, parent?: string) {
     await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();

@@ -20,9 +20,10 @@ export function totalsOf(decks: DeckWithStats[]): Totals {
   return decks.reduce<Totals>(
     (totals, deck) => ({
       deckCount: totals.deckCount + 1,
-      newCount: totals.newCount + deck.stats.newCount,
-      dueCount: totals.dueCount + deck.stats.dueCount,
-      totalNotes: totals.totalNotes + deck.stats.totalNotes,
+      // Parent stats already include descendants; sum roots only to avoid double counting.
+      newCount: totals.newCount + (deck.parentId === null ? deck.stats.newCount : 0),
+      dueCount: totals.dueCount + (deck.parentId === null ? deck.stats.dueCount : 0),
+      totalNotes: totals.totalNotes + (deck.parentId === null ? deck.stats.totalNotes : 0),
     }),
     emptyTotals,
   );
