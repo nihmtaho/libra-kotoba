@@ -5,7 +5,7 @@ spec: ../specs/deck-management.md
 ---
 # Quản lý bộ thẻ trên SQLite
 
-Stopped at: T1, T2, T3a and T3b done; T4 next
+Stopped at: all tasks done (T1–T4)
 
 ## Checkpoint — after T1
 `npm run test:e2e -- --grep "create and reload"` và `npm run build` xanh. Tạo bộ thẻ trong browser, reload, bộ thẻ vẫn còn.
@@ -25,10 +25,12 @@ Stopped at: T1, T2, T3a and T3b done; T4 next
       Done means: `npm run test:e2e -- --grep "nested decks"` pass; card cha hiện con và số liệu gộp; `promote`/`cascade` xử lý cháu đúng.
       Touches: `src/db/queries/deck-stats.sql`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/db/types.ts`, `src/state/decks.ts`, `src/features/decks/DeckDialog.tsx`, `src/features/decks/DeckCard.tsx`, `src/features/decks/DecksView.tsx`, `e2e/decks.spec.ts`
       Depends on: T2, T3a
-- [ ] **T4 — Guardrails + lỗi lưu trữ**
-      Done means: `npm run test:e2e -- --grep "persistence warning"` pass; `navigator.storage.persist()` được gọi; bị từ chối → cảnh báo; worker/OPFS lỗi → màn hình lỗi có retry, không fallback memory.
-      Touches: `src/db/sqlite/client.ts`, `src/state/decks.ts`, `src/App.tsx`, `src/ui/`, `e2e/decks.spec.ts`
+- [x] **T4 — Guardrails + lỗi lưu trữ**
+      Done means: `npm run test:e2e` pass (gồm `persistence warning` và `storage error`); `navigator.storage.persist()` được gọi; bị từ chối → cảnh báo; worker/OPFS lỗi → màn hình lỗi có retry, shell vẫn còn, không fallback memory.
+      Touches: `src/db/index.ts`, `src/db/sqlite/client.ts`, `src/state/decks.ts`, `src/App.tsx`, `src/ui/`, `e2e/decks.spec.ts`
       Depends on: T3b
 
 ## Checkpoint — after T4
 `npm run build`, `npm run test:e2e`, `bash scripts/check-deck-stats.sh`, `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md` xanh. Manual: create → reload → edit → reload → child → parent stats → delete promote → reload.
+
+Verified 2026-11-25: build, 5 e2e tests, deck-stats fixture, docs checker and 390px dialog/banner checks pass. Deck dialogs now mount with fresh state, removing the cold-start fill race.
