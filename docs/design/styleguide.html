@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kotoba OS — Design system</title>
+<meta name="description" content="Luật thiết kế, token và thư viện component sống của Kotoba Deck Studio.">
+<meta name="theme-color" content="#0b0c0a">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d97757'/%3E%3Ctext x='16' y='24' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='%23150b06'%3E%E8%A8%80%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../kotoba_deck/style.css">
+<link rel="stylesheet" href="styleguide.css">
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua điều hướng</a>
+<div class="ambient" aria-hidden="true"></div>
+
+<svg class="sprite-defs" aria-hidden="true" focusable="false">
+  <symbol id="i-deck" viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5-8 4.5-8-4.5Z"/><path d="m4 13 8 4.5 8-4.5"/><path d="m4 17.5 8 4.5 8-4.5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2V4Z"/><path d="M9 8.5h7M9 12.5h5"/></symbol>
+  <symbol id="i-flash" viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M18 10h.01M7 14h4M14 14h3"/></symbol>
+  <symbol id="i-cloze" viewBox="0 0 24 24"><path d="M9 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h2M15 4h2a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-2"/><path d="M12 9.5v5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.5v-11L7 10H4Z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="hanko" aria-hidden="true">言</div>
+      <div class="brand-txt"><b>Kotoba</b><small>design system</small></div>
+      <span class="ver" aria-hidden="true">v1.0</span>
+    </div>
+    <p class="brand-prompt" aria-hidden="true"><span class="prompt-sign">›</span> rules · tokens · live<span class="caret"></span></p>
+
+    <p class="rail-label" id="navLabel">design</p>
+    <nav id="nav" aria-labelledby="navLabel">
+      <button type="button" data-target="foundations" class="on" aria-current="page">
+        <svg class="nav-ic" aria-hidden="true"><use href="#i-notes"/></svg>
+        <span class="nav-label">Nền</span><span class="nav-idx" aria-hidden="true">01</span>
+      </button>
+      <button type="button" data-target="actions">
+        <svg class="nav-ic" aria-hidden="true"><use href="#i-type"/></svg>
+        <span class="nav-label">Nút</span><span class="nav-idx" aria-hidden="true">02</span>
+      </button>
+      <button type="button" data-target="cards">
+        <svg class="nav-ic" aria-hidden="true"><use href="#i-deck"/></svg>
+        <span class="nav-label">Thẻ</span><span class="nav-idx" aria-hidden="true">03</span>
+      </button>
+      <button type="button" data-target="layers">
+        <svg class="nav-ic" aria-hidden="true"><use href="#i-flash"/></svg>
+        <span class="nav-label">Lớp</span><span class="nav-idx" aria-hidden="true">04</span>
+      </button>
+      <button type="button" data-target="rules">
+        <svg class="nav-ic" aria-hidden="true"><use href="#i-cloze"/></svg>
+        <span class="nav-label">Luật</span><span class="nav-idx" aria-hidden="true">05</span>
+      </button>
+    </nav>
+
+    <div class="due-panel" aria-hidden="true">
+      <div class="dp-top"><span class="micro">phiên bản</span><span class="dp-signal"></span></div>
+      <b class="dp-num">v1.0</b>
+      <div class="dp-sub"><span>25.11.2026</span><span class="dotsep">·</span><span>live ref</span></div>
+    </div>
+
+    <div class="keys-panel" aria-hidden="true">
+      <p class="micro">phím tắt</p>
+      <div class="key-row"><kbd>⌘</kbd><kbd>K</kbd><span>bảng lệnh</span></div>
+      <div class="key-row"><kbd>esc</kbd><span>đóng lớp</span></div>
+      <div class="key-row"><kbd>tab</kbd><span>đi tiếp</span></div>
+    </div>
+
+    <div class="sg-side-note">
+      <p class="micro">nguyên tắc</p>
+      <p>rõ trước, ấm sau.<br>không trang trí thay nội dung.</p>
+    </div>
+
+    <div class="rail-foot">
+      <a class="ghost" href="../kotoba_deck/index.html">Mở mockup →</a>
+      <p>Bản tham chiếu tĩnh. Token và component lấy trực tiếp từ <code>style.css</code>.</p>
+    </div>
+  </aside>
+
+  <div class="work">
+    <header class="mobilebar">
+      <div class="brand brand-m">
+        <span class="hanko hanko-sm" aria-hidden="true">言</span>
+        <b>Kotoba</b>
+      </div>
+      <canvas id="sgKotoMobile" class="sprite sprite-m" width="216" height="192" aria-hidden="true"></canvas>
+      <span class="sg-m-version">design v1.0</span>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <header class="top">
+        <div class="top-title">
+          <p class="eyebrow">~/docs/design</p>
+          <h1 id="title">Design system</h1>
+          <p class="top-meta">v1.0 · 25.11.2026 · rules, tokens, live components</p>
+        </div>
+        <div class="top-tools">
+          <div class="top-actions"><span class="sg-top-badge">static · local</span></div>
+          <button class="cmdbtn" id="sgPaletteBtn" type="button" aria-haspopup="dialog" aria-controls="palette">
+            <span class="keys" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span>
+            <span class="cmd-label">lệnh</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ============================================================ overview -->
+      <section class="sg-sec sg-overview" id="overview" aria-labelledby="overviewTitle">
+        <div class="sg-hero">
+          <div class="sg-hero-copy">
+            <p class="micro">kotoba os · design system</p>
+            <h2 class="sg-h2" id="overviewTitle">Rõ trước. Ấm sau.</h2>
+            <p class="sg-lead">Một hệ thống cho studio học từ vựng: terminal đủ rõ để làm việc, đủ ấm để ngồi lâu, và một linh vật pixel để việc học bớt khô.</p>
+            <p class="sg-lead sg-lead-sm">Đây là luật và bản tham chiếu sống. Token thật nằm trong <code>style.css</code>; component thật nằm trong mockup.</p>
+            <div class="sg-row">
+              <a class="btn sg-link" href="DESIGN.md">Đọc luật thiết kế <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+              <a class="btn alt sg-link" href="COMPONENTS.md">Hợp đồng component</a>
+            </div>
+            <p class="sg-source"><span class="micro">source</span> <code>docs/kotoba_deck/style.css</code> <span class="dotsep">·</span> <code>chrome.js</code> <span class="dotsep">·</span> <code>app.js</code></p>
+          </div>
+          <div class="sg-koto-stage">
+            <div class="sprite-wrap"><canvas id="sgKoto" class="sprite" width="216" height="192" aria-hidden="true"></canvas></div>
+            <div class="sg-koto-meta">
+              <p class="micro">koto · linh vật từ ngữ</p>
+              <h3 class="sg-h3">Một chấm ấm trong terminal.</h3>
+              <p>Koto phản hồi, không dẫn dắt. Nó chớp mắt, vui khi đúng, buồn khi sai — và luôn là trang trí, không phải nguồn thông tin duy nhất.</p>
+              <div class="sg-moods" role="group" aria-label="Minh hoạ mood của Koto">
+                <button class="sg-moodbtn" type="button" data-sg-mood="idle" aria-pressed="true">idle</button>
+                <button class="sg-moodbtn" type="button" data-sg-mood="happy" aria-pressed="false">happy</button>
+                <button class="sg-moodbtn" type="button" data-sg-mood="sad" aria-pressed="false">sad</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sg-principles">
+          <article class="sg-principle"><span class="sg-num">01</span><h3>Một tín hiệu</h3><p>Đất son là màu hành động duy nhất. Nó đánh dấu CTA, active, focus và dấu chấm — không phủ nền, không cạnh tranh.</p></article>
+          <article class="sg-principle"><span class="sg-num">02</span><h3>Nội dung dẫn</h3><p>Serif cho điểm nhấn, mono cho hệ thống, sans cho câu đọc. Chrome lùi lại; chữ Nhật và nghĩa là nhân vật chính.</p></article>
+          <article class="sg-principle"><span class="sg-num">03</span><h3>Phản hồi thật</h3><p>Mọi animation có lý do; mọi số liệu lấy từ dữ liệu; mock/local được ghi rõ. Không bịa streak, review hay người dùng.</p></article>
+        </div>
+      </section>
+
+      <!-- ============================================================ foundations -->
+      <section class="sg-sec" id="foundations" aria-labelledby="foundationsTitle">
+        <header class="sg-sec-head">
+          <span class="sg-idx">01</span>
+          <div><h2 class="sg-h2" id="foundationsTitle">Nền tảng<span class="clay">.</span></h2><p class="sg-lead">Màu, chữ, khoảng cách, hình dạng. Tất cả đến từ token trong <code>:root</code>, không hex tay trong component.</p></div>
+        </header>
+
+        <div class="sg-subhead"><p class="micro">màu</p><p>Clay ≤10% một màn. Mint là phản hồi; đỏ là lỗi/phá huỷ; xanh là mới. Không tím, không accent thứ hai.</p></div>
+        <div class="sg-swatches">
+          <div class="sg-swatch"><span class="sg-chip" style="background:#0a0b0a"></span><div><b>--bg</b><small>#0a0b0a · nền</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#0c0e0c"></span><div><b>--bg-2</b><small>#0c0e0c · nền sâu</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#111310"></span><div><b>--panel</b><small>#111310 · bề mặt</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#151814"></span><div><b>--panel-2</b><small>#151814 · nổi</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#1a1e19"></span><div><b>--panel-3</b><small>#1a1e19 · nhấn</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:rgba(239,232,219,.12)"></span><div><b>--line</b><small>rgba ink .12 · viền</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#efe8db"></span><div><b>--ink</b><small>#efe8db · chữ chính</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#c4bdb1"></span><div><b>--ink-2</b><small>#c4bdb1 · chữ phụ</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#918b80"></span><div><b>--muted</b><small>#918b80 · metadata</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#6b675e"></span><div><b>--faint</b><small>#6b675e · trang trí</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#d97757"></span><div><b>--clay</b><small>#d97757 · hành động</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#ec9a7c"></span><div><b>--clay-hi</b><small>#ec9a7c · hover</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:rgba(217,119,87,.11)"></span><div><b>--clay-bg</b><small>rgba clay .11 · nền active</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#a9d18a"></span><div><b>--mint</b><small>#a9d18a · đúng/local</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#e6b36a"></span><div><b>--amber</b><small>#e6b36a · khó/cảnh báo</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#9ec1d9"></span><div><b>--blue</b><small>#9ec1d9 · mới/thông tin</small></div></div>
+          <div class="sg-swatch"><span class="sg-chip" style="background:#ef7a6b"></span><div><b>--shu</b><small>#ef7a6b · lỗi/phá huỷ</small></div></div>
+        </div>
+
+        <div class="sg-subhead"><p class="micro">chữ</p><p>Serif cho tiêu đề; mono cho nhãn; sans cho câu; font Nhật riêng. Không tải font ngoài.</p></div>
+        <div class="sg-type">
+          <div class="sg-type-row"><span class="sg-type-meta">display / 46 → 32</span><p class="sg-type-display">Bộ thẻ.</p></div>
+          <div class="sg-type-row"><span class="sg-type-meta">serif / 32</span><p class="sg-type-serif">7 thẻ đang chờ.</p></div>
+          <div class="sg-type-row"><span class="sg-type-meta">mono / 18</span><p class="sg-type-mono">THẺ 3 / 5&nbsp;&nbsp;·&nbsp;&nbsp;ĐÚNG 4</p></div>
+          <div class="sg-type-row"><span class="sg-type-meta">sans / 14</span><p class="sg-type-body">Chuẩn bị cho chuyến đi. Đây là câu đọc dài, dùng sans để không mỏi mắt.</p></div>
+          <div class="sg-type-row"><span class="sg-type-meta">JP serif / 40</span><p class="sg-type-jp">経験 <span class="sg-type-sub">けいけん · kinh nghiệm</span></p></div>
+          <div class="sg-type-row"><span class="sg-type-meta">micro / 9</span><p class="sg-type-micro">ĐẾN HẠN · LƯU CỤC BỘ · V1.1</p></div>
+        </div>
+
+        <div class="sg-subhead"><p class="micro">khoảng cách</p><p>Nhịp 4/8/12/16/24/32. Giá trị lẻ chỉ để cân quang học, không làm layout.</p></div>
+        <div class="sg-spaces">
+          <div class="sg-space"><span>4</span><i style="width:4px"></i></div>
+          <div class="sg-space"><span>8</span><i style="width:8px"></i></div>
+          <div class="sg-space"><span>12</span><i style="width:12px"></i></div>
+          <div class="sg-space"><span>16</span><i style="width:16px"></i></div>
+          <div class="sg-space"><span>24</span><i style="width:24px"></i></div>
+          <div class="sg-space"><span>32</span><i style="width:32px"></i></div>
+        </div>
+
+        <div class="sg-cols">
+          <div>
+            <div class="sg-subhead"><p class="micro">bo góc</p><p>Control 4–6; surface 8–10; sheet 16; pill 99.</p></div>
+            <div class="sg-radii">
+              <div class="sg-radius"><span style="border-radius:3px"></span><small>3 · tag/kbd</small></div>
+              <div class="sg-radius"><span style="border-radius:6px"></span><small>6 · panel</small></div>
+              <div class="sg-radius"><span style="border-radius:8px"></span><small>8 · card</small></div>
+              <div class="sg-radius"><span style="border-radius:10px"></span><small>10 · dialog</small></div>
+              <div class="sg-radius"><span style="border-radius:16px"></span><small>16 · sheet</small></div>
+              <div class="sg-radius"><span style="border-radius:99px"></span><small>99 · pill</small></div>
+            </div>
+          </div>
+          <div>
+            <div class="sg-subhead"><p class="micro">độ nổi</p><p>Chỉ lớp nổi có shadow. Không glass toàn trang.</p></div>
+            <div class="sg-shadows">
+              <div class="sg-shadow sg-shadow-1"><span>card hover</span><small>0 16 38 / .34</small></div>
+              <div class="sg-shadow sg-shadow-2"><span>dialog</span><small>0 40 100 / .62</small></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ actions -->
+      <section class="sg-sec" id="actions" aria-labelledby="actionsTitle">
+        <header class="sg-sec-head">
+          <span class="sg-idx">02</span>
+          <div><h2 class="sg-h2" id="actionsTitle">Nút &amp; nhập liệu<span class="clay">.</span></h2><p class="sg-lead">Một primary mỗi vùng. Label là động từ + đối tượng. Focus luôn nhìn thấy; mobile luôn 44px.</p></div>
+        </header>
+
+        <div class="sg-demo">
+          <div class="sg-demo-head"><p class="micro">button</p><p>primary · secondary · danger · disabled · ghost</p></div>
+          <div class="sg-row">
+            <button class="btn" type="button" data-sg-demo="Primary">Bắt đầu ôn <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button class="btn alt" type="button" data-sg-demo="Secondary">Mở ghi chú</button>
+            <button class="btn danger" type="button" data-sg-demo="Danger">Xoá mẫu</button>
+            <button class="btn" type="button" disabled>Không khả dụng</button>
+            <button class="ghost" type="button" data-sg-demo="Ghost">Khôi phục dữ liệu mẫu</button>
+          </div>
+          <div class="sg-row sg-row-tight">
+            <button class="icon" type="button" aria-label="Nghe phát âm" data-sg-demo="Icon button"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
+            <button class="cmdbtn" type="button" data-sg-demo="Command"><span class="keys" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span><span class="cmd-label">lệnh</span></button>
+            <span class="sg-focus"><span>focus</span><button class="btn alt" type="button">Focus ring</button></span>
+          </div>
+        </div>
+
+        <div class="sg-demo">
+          <div class="sg-demo-head"><p class="micro">field</p><p>label thật · placeholder chỉ là gợi ý · focus clay</p></div>
+          <form class="sg-form" action="#" onsubmit="return false">
+            <label class="sg-field">Nghĩa (VI)<input value="Chuẩn bị"></label>
+            <label class="sg-field">Cách đọc (かな)<input value="じゅんび"></label>
+            <label class="sg-field sg-field-full">Ví dụ<input value="旅行の準備をします。"></label>
+            <label class="sg-field">Ngôn ngữ<select><option>Tiếng Nhật</option><option>Tiếng Anh</option></select></label>
+            <label class="sg-field">Tag<input value="N4, danh từ"></label>
+          </form>
+          <div class="sg-tags"><span class="tag">lịch sự</span><span class="tag">nhà hàng</span><span class="tag">N4</span></div>
+          <div class="sg-row sg-row-tight"><kbd>space</kbd><span class="sg-hint">lật thẻ</span><kbd>/</kbd><span class="sg-hint">tìm ghi chú</span><kbd>esc</kbd><span class="sg-hint">đóng lớp</span></div>
+        </div>
+
+        <div class="sg-demo">
+          <div class="sg-demo-head"><p class="micro">segmented</p><p>loại trừ nhau · aria-pressed · tối đa 3</p></div>
+          <div class="modes" role="group" aria-label="Chiều thẻ" data-sg-seg>
+            <button type="button" class="on" aria-pressed="true">日本語 → Việt</button>
+            <button type="button" aria-pressed="false">Việt → 日本語</button>
+          </div>
+          <div class="sg-row sg-row-tight"><span class="stat s-new">2 mới</span><span class="stat s-due">3 đến hạn</span><span class="stat s-tot">5 ghi chú</span></div>
+        </div>
+      </section>
+
+      <!-- ============================================================ cards -->
+      <section class="sg-sec" id="cards" aria-labelledby="cardsTitle">
+        <header class="sg-sec-head">
+          <span class="sg-idx">03</span>
+          <div><h2 class="sg-h2" id="cardsTitle">Thẻ &amp; dữ liệu<span class="clay">.</span></h2><p class="sg-lead">Card là bề mặt, không phải trang trí. Một card có thể mở bằng keyboard, nhưng hành động phá huỷ luôn đi qua confirm.</p></div>
+        </header>
+
+        <div class="sg-subhead"><p class="micro">today</p><p>Block duy nhất được phép nổi bật hơn header; số liệu thật, ring chỉ là phụ hoạ.</p></div>
+        <section class="today sg-today" aria-labelledby="sgTodayTitle">
+          <div class="today-copy">
+            <p class="micro">THỨ TƯ, 25 THÁNG 11</p>
+            <h2 id="sgTodayTitle">7 thẻ đang chờ<span class="clay">.</span></h2>
+            <p class="today-sub">6 thẻ mới · 4 bộ thẻ · 13 ghi chú</p>
+            <div class="today-actions">
+              <button class="btn" type="button" data-sg-demo="Bắt đầu ôn">Bắt đầu ôn <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              <button class="btn alt" type="button" data-sg-demo="Mở ghi chú">Mở ghi chú</button>
+            </div>
+          </div>
+          <div class="today-meter" aria-hidden="true">
+            <div class="ring" style="--p:54"><div class="ring-in"><b>7</b><small>/13</small><span>đến hạn</span></div></div>
+          </div>
+          <span class="today-kanji" aria-hidden="true">習</span>
+        </section>
+
+        <div class="sg-cols sg-cols-wide">
+          <div>
+            <div class="sg-subhead"><p class="micro">deck card</p><p>title là button; action row cho mode; delete mở confirm.</p></div>
+            <article class="deck sg-deck-demo" data-id="demo">
+              <div class="lang" aria-hidden="true">日</div>
+              <h3><button class="deck-title" type="button" aria-label="Mở ghi chú: Nhật · Giao tiếp" data-sg-demo="Mở ghi chú">Nhật · Giao tiếp</button></h3>
+              <p>Câu chào, nhờ vả, xin lỗi — dùng ngay khi gặp người.</p>
+              <div class="stats"><span class="stat s-new">2 mới</span><span class="stat s-due">3 đến hạn</span><span class="stat s-tot">5 ghi chú</span></div>
+              <div class="acts">
+                <button type="button" data-sg-demo="Thẻ lật">Thẻ lật</button>
+                <button type="button" data-sg-demo="Gõ từ">Gõ từ</button>
+                <button type="button" data-sg-demo="Cloze">Cloze</button>
+                <button type="button" data-sg-demo="Xoá bộ thẻ" aria-label="Xoá bộ thẻ"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </div>
+            </article>
+          </div>
+          <div>
+            <div class="sg-subhead"><p class="micro">progress · empty</p><p>Luôn có text meta đi kèm; empty nói bước tiếp theo.</p></div>
+            <div class="sg-progress-demo"><div class="meta"><span>THẺ 2 / 5</span><span>ĐÚNG 1</span></div><div class="progress"><i style="width:40%"></i></div></div>
+            <p class="empty">Bộ thẻ này chưa có ghi chú. Thêm một thẻ mới.</p>
+          </div>
+        </div>
+
+        <div class="sg-subhead"><p class="micro">note row</p><p>Table ở desktop, card ở ≤1120. Hành động 30px desktop / 44px mobile.</p></div>
+        <div class="table-wrap sg-note-table">
+          <table>
+            <thead><tr><th>Biểu thức</th><th>Nghĩa</th><th>Ví dụ</th><th>Tag</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+            <tbody>
+              <tr>
+                <td><div class="expr"><ruby>経験<rt>けいけん</rt></ruby></div><div class="reading">けいけん</div></td>
+                <td>Kinh nghiệm</td>
+                <td><div>日本で働いた経験があります。</div><div class="reading">Tôi có kinh nghiệm làm việc ở Nhật.</div></td>
+                <td><span class="tag">N4</span><span class="tag">danh từ</span></td>
+                <td><span class="stat s-tot">ôn tập</span></td>
+                <td>
+                  <button class="icon" type="button" aria-label="Nghe phát âm" data-sg-demo="Nghe"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
+                  <button class="icon" type="button" data-sg-demo="Sửa">Sửa</button>
+                  <button class="icon" type="button" data-sg-demo="Xoá ghi chú">Xoá</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================================ layers -->
+      <section class="sg-sec" id="layers" aria-labelledby="layersTitle">
+        <header class="sg-sec-head">
+          <span class="sg-idx">04</span>
+          <div><h2 class="sg-h2" id="layersTitle">Lớp &amp; điều hướng<span class="clay">.</span></h2><p class="sg-lead">Sidebar giữ nav; dock giữ nav trên mobile; dialog/sheet/popover/palette chỉ xuất hiện khi có việc. Mỗi lớp có một lý do và một cách đóng.</p></div>
+        </header>
+
+        <div class="sg-cols sg-cols-wide">
+          <div>
+            <div class="sg-subhead"><p class="micro">sidebar</p><p>Desktop ≥901; mobile biến thành dock + sheet. Không render hai sidebar.</p></div>
+            <ol class="sg-anatomy">
+              <li><b>01</b><span>Brand + version</span><small>hanko 40, wordmark serif, v1.1</small></li>
+              <li><b>02</b><span>Nav</span><small>5 mục, active clay, aria-current</small></li>
+              <li><b>03</b><span>Due panel</span><small>số đến hạn to, tín hiệu pulse</small></li>
+              <li><b>04</b><span>Shortcuts</span><small>⌘K, space, /</small></li>
+              <li><b>05</b><span>Koto</span><small>companion, aria-hidden</small></li>
+              <li><b>06</b><span>Foot</span><small>offline trigger, mock note, reset</small></li>
+            </ol>
+          </div>
+          <div>
+            <div class="sg-subhead"><p class="micro">lớp</p><p>Top layer cho overlay; không tạo lớp thứ năm.</p></div>
+            <div class="sg-layer-list">
+              <div><span class="sg-layer-name">page</span><span class="sg-layer-z">z 1</span><small>rail, main</small></div>
+              <div><span class="sg-layer-name">sticky chrome</span><span class="sg-layer-z">z 25–60</span><small>status, rail, mobilebar, dock</small></div>
+              <div><span class="sg-layer-name">toast</span><span class="sg-layer-z">z 200</span><small>1 dòng, không chặn</small></div>
+              <div><span class="sg-layer-name">modal / popover</span><span class="sg-layer-z">top layer</span><small>dialog, sheet, palette, popover</small></div>
+              <div><span class="sg-layer-name">boot</span><span class="sg-layer-z">z 1000</span><small>1 lần / session</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sg-subhead"><p class="micro">overlay demos</p><p>Dialog cho form/quyết định; sheet cho mobile; popover cho ngữ cảnh ngắn; palette cho lệnh toàn cục.</p></div>
+        <div class="sg-demo-grid">
+          <article class="sg-demo-card"><p class="micro">dialog</p><h3>Form / quyết định</h3><p>560px, focus trap, form cuộn bên trong. Esc/Huỷ không lưu.</p><button class="btn alt" type="button" id="sgDialogBtn">Mở dialog</button></article>
+          <article class="sg-demo-card"><p class="micro">confirm</p><h3>Phá huỷ</h3><p>430px, focus vào Huỷ, nút phải là đỏ và nói rõ hậu quả.</p><button class="btn alt" type="button" id="sgConfirmBtn">Mở confirm</button></article>
+          <article class="sg-demo-card"><p class="micro">popover</p><h3>Ngữ cảnh</h3><p>Neo trigger, không modal, light dismiss. Chỉ desktop.</p><button class="pill" type="button" id="sgPopBtn" aria-haspopup="dialog" aria-controls="sgPop" aria-expanded="false">Mở popover</button></article>
+          <article class="sg-demo-card"><p class="micro">sheet</p><h3>Mobile</h3><p>Đáy màn hình, modal, trượt 280ms, focus trap, trả focus.</p><button class="btn alt" type="button" id="sgSheetBtn">Mở sheet</button></article>
+          <article class="sg-demo-card"><p class="micro">palette</p><h3>Lệnh</h3><p>⌘K, tìm không dấu, ↑↓↵, đóng khi chọn. Không phải nav duy nhất.</p><button class="btn alt" type="button" id="sgPaletteBtn2">Mở palette</button></article>
+          <article class="sg-demo-card"><p class="micro">toast</p><h3>Nhẹ</h3><p>Role status, 1.6s, 1 dòng. Không dùng cho lỗi hay quyết định.</p><button class="btn alt" type="button" id="sgToastBtn">Hiện toast</button></article>
+        </div>
+
+        <div class="sg-subhead"><p class="micro">so sánh</p><p>Chọn đúng lớp trước khi thiết kế nội dung.</p></div>
+        <div class="sg-compare">
+          <div class="sg-compare-row sg-compare-head"><span></span><span>Dialog</span><span>Sheet</span><span>Popover</span></div>
+          <div class="sg-compare-row"><span>Chặn tương tác</span><span data-label="Dialog">có</span><span data-label="Sheet">có</span><span data-label="Popover">không</span></div>
+          <div class="sg-compare-row"><span>Vị trí</span><span data-label="Dialog">giữa</span><span data-label="Sheet">đáy</span><span data-label="Popover">neo trigger</span></div>
+          <div class="sg-compare-row"><span>Dùng cho</span><span data-label="Dialog">form, quyết định</span><span data-label="Sheet">thông tin/nhóm ngắn</span><span data-label="Popover">ngữ cảnh nhỏ</span></div>
+          <div class="sg-compare-row"><span>Mobile</span><span data-label="Dialog">full-height scroll</span><span data-label="Sheet">chính</span><span data-label="Popover">thay bằng sheet</span></div>
+        </div>
+      </section>
+
+      <!-- ============================================================ rules -->
+      <section class="sg-sec" id="rules" aria-labelledby="rulesTitle">
+        <header class="sg-sec-head">
+          <span class="sg-idx">05</span>
+          <div><h2 class="sg-h2" id="rulesTitle">Luật chơi<span class="clay">.</span></h2><p class="sg-lead">Những điều kiểm tra trước khi thêm một màn, một component, một animation.</p></div>
+        </header>
+
+        <div class="sg-cols">
+          <div>
+            <div class="sg-subhead"><p class="micro">bàn phím</p><p>Shortcut không được chặn khi đang gõ.</p></div>
+            <div class="sg-keytable">
+              <div><kbd>⌘</kbd><kbd>K</kbd><span>mở/đóng palette</span></div>
+              <div><kbd>/</kbd><span>tìm ghi chú</span></div>
+              <div><kbd>space</kbd><span>lật thẻ</span></div>
+              <div><kbd>1</kbd><span>—</span><kbd>4</kbd><span>chấm thẻ</span></div>
+              <div><kbd>esc</kbd><span>đóng lớp trên cùng</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="sg-subhead"><p class="micro">motion</p><p>Phản hồi, không trang trí; reduced motion là mặc định tôn trọng.</p></div>
+            <div class="sg-motion-list">
+              <div><span>hover/press</span><b>120–180ms</b></div>
+              <div><span>view change</span><b>260ms</b></div>
+              <div><span>popover</span><b>160ms</b></div>
+              <div><span>sheet</span><b>280 / 200ms</b></div>
+              <div><span>flip</span><b>600ms</b></div>
+              <div><span>today ring</span><b>950ms</b></div>
+              <div><span>mascot idle</span><b>4.6s loop</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sg-cols">
+          <div class="sg-voice">
+            <div class="sg-subhead"><p class="micro">giọng</p><p>Câu ngắn, cụ thể, không lên gân.</p></div>
+            <p class="sg-quote">“sai thì nhớ lâu hơn.”</p>
+            <p class="sg-quote">“Chưa có ghi chú. Thêm một thẻ mới.”</p>
+            <p class="sg-quote sg-quote-bad">“Ối! Sai mất rồi! Thử lại nhé!”</p>
+          </div>
+          <div>
+            <div class="sg-subhead"><p class="micro">checklist</p><p>Trước khi merge.</p></div>
+            <div class="sg-check">
+              <div><span>✓</span> token, không hex tay</div>
+              <div><span>✓</span> một CTA chính / vùng</div>
+              <div><span>✓</span> focus-visible + aria-label</div>
+              <div><span>✓</span> 320px không tràn; 44px mobile</div>
+              <div><span>✓</span> Esc đóng; focus trả trigger</div>
+              <div><span>✓</span> reduced motion tắt animation</div>
+              <div><span>✓</span> số liệu thật; mock được ghi rõ</div>
+              <div><span>✓</span> cập nhật COMPONENTS + styleguide</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sg-dodont">
+          <div class="sg-do"><p class="micro">nên</p><p>Terminal-first, serif cho điểm nhấn, clay cho hành động, một overlay một lúc, số liệu thật.</p></div>
+          <div class="sg-dont"><p class="micro">không</p><p>Tím, gradient dày, tilt, parallax, native confirm, card fade-in hàng loạt, target nhỏ hơn 44px.</p></div>
+        </div>
+
+        <div class="sg-links">
+          <a class="btn alt sg-link" href="DESIGN.md">DESIGN.md</a>
+          <a class="btn alt sg-link" href="COMPONENTS.md">COMPONENTS.md</a>
+          <a class="btn alt sg-link" href="../kotoba_deck/index.html">Mở mockup</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div class="sb-l">
+        <span class="sig" aria-hidden="true"></span><span>docs/design</span>
+        <span class="sb-sep" aria-hidden="true">/</span><span class="sb-dim">v1.0 · static</span>
+        <span class="sb-sep" aria-hidden="true">/</span><span class="sb-dim">source: kotoba_deck</span>
+      </div>
+      <div class="sb-r">
+        <button class="sb-cmd" id="sgPaletteBtn3" type="button" aria-haspopup="dialog" aria-controls="palette">
+          <span class="keys" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span> lệnh
+        </button>
+        <span class="sb-sep" aria-hidden="true">/</span>
+        <span class="sb-dim" id="sgClock" aria-hidden="true">--:--</span>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- ============================================================== dialog demo -->
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog" id="dlgForm">
+    <h2 id="dlgTitle">Ghi chú mẫu</h2>
+    <div class="grid2">
+      <label>Biểu thức (漢字)<input name="expr" value="準備" required></label>
+      <label>Cách đọc (かな)<input name="reading" value="じゅんび"></label>
+    </div>
+    <label>Nghĩa (VI)<input name="meaning" value="Chuẩn bị" required></label>
+    <p class="note-hint">Đây là dialog mẫu. Không có dữ liệu nào được lưu.</p>
+    <div class="row">
+      <button class="btn alt" value="cancel" formnovalidate>Huỷ</button>
+      <button class="btn" value="ok">Lưu mẫu</button>
+    </div>
+  </form>
+  <button class="dlg-close" id="dlgClose" type="button" aria-label="Đóng hộp thoại"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+</dialog>
+
+<!-- ============================================================== confirm demo -->
+<dialog id="confirm" class="confirm" aria-labelledby="confirmTitle">
+  <div class="confirm-body">
+    <p class="micro">xác nhận</p>
+    <h2 id="confirmTitle">Xoá ghi chú?</h2>
+    <p class="confirm-msg">“準備” sẽ bị xoá khỏi bộ thẻ. Không hoàn tác được.</p>
+    <div class="confirm-actions">
+      <button class="btn alt" id="confirmNo" type="button">Huỷ</button>
+      <button class="btn danger" id="confirmYes" type="button">Xoá ghi chú</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============================================================== popover demo -->
+<div id="sgPop" class="popover" popover role="dialog" aria-labelledby="sgPopTitle">
+  <div class="pop-head">
+    <p class="micro" id="sgPopTitle">popover · ngữ cảnh</p>
+    <button class="icon" type="button" id="sgPopClose" aria-label="Đóng popover"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="sg-pop-body">
+    <p>Neo vào trigger, không chặn trang. Dùng cho trạng thái ngắn hoặc một cụm hành động nhỏ.</p>
+    <div class="sg-pop-actions"><span class="micro">không modal</span><button class="btn alt" type="button" data-sg-demo="Popover action">Hành động mẫu</button></div>
+  </div>
+</div>
+
+<!-- ============================================================== sheet demo -->
+<dialog id="sgSheet" class="sheet sg-sheet-demo" aria-labelledby="sgSheetTitle">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <div><p class="micro">sheet · mobile</p><h2 id="sgSheetTitle">Thông tin trong một lớp</h2></div>
+    <button class="icon" type="button" id="sgSheetClose" aria-label="Đóng sheet"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <div class="studio-panel">
+      <p>Sheet dùng cho nội dung vừa phải trên mobile: trạng thái, shortcut, một nhóm hành động. Form dài vẫn dùng dialog.</p>
+      <div class="studio-stats">
+        <div><span>bộ thẻ</span><b>4</b></div>
+        <div><span>ghi chú</span><b>13</b></div>
+        <div><span>đến hạn</span><b>7</b></div>
+        <div><span>lưu trữ</span><b>local</b></div>
+      </div>
+      <div class="sheet-actions"><button class="btn alt" type="button" id="sgSheetBtnClose">Đóng sheet</button><span class="micro">esc / backdrop</span></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============================================================== palette demo -->
+<dialog id="palette" class="palette" aria-labelledby="palTitle">
+  <div class="pal-head">
+    <svg class="ic pal-ic" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="palInput" type="text" placeholder="Đi đâu, làm gì?" aria-label="Tìm lệnh" autocomplete="off" spellcheck="false">
+    <kbd class="pal-esc">esc</kbd>
+  </div>
+  <p class="pal-title" id="palTitle">bảng lệnh</p>
+  <div class="pal-list" id="palList" aria-label="Kết quả lệnh"></div>
+  <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>↵</kbd> chạy</span><span><kbd>esc</kbd> đóng</span></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="nojs">Cần JavaScript để mở bản tham chiếu này.</p></noscript>
+<script src="styleguide.js"></script>
+</body>
+</html>
