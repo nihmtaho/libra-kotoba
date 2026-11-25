@@ -23,7 +23,7 @@ Bộ thẻ đã lưu được trên SQLite/OPFS nhưng chưa có nội dung: `no
 - Trạng thái note suy ra từ card: `relearning` nếu có card state 3, else `learning` nếu có 1, else `new` nếu có 0, else `review`. Filter dùng đúng trạng thái này.
 - Tìm kiếm chuẩn hoá bằng `normalize('NFKC').toLowerCase()` rồi bỏ whitespace và `\p{P}`; lọc trên field có `searchable: true` và tags. Lọc ở client trên danh sách của deck; chỉ chuyển vào worker/FTS nếu đo 10.000 note vượt 200 ms.
 - Tag được trim, gộp khoảng trắng, chữ thường, dedupe; nhập cách nhau bằng dấu phẩy.
-- Đổi ngôn ngữ bộ thẻ bị chặn khi bộ thẻ đã có ghi chú, thay vì tự map field `expression ↔ phrase` (migration mất nghĩa). Xoá hết ghi chú rồi đổi.
+- Đổi ngôn ngữ bộ thẻ bị chặn khi bộ thẻ đã có ghi chú, thay vì tự map field `expression ↔ phrase` (migration mất nghĩa). Xoá hết ghi chú rồi đổi. Lỗi inline: `Bộ thẻ đã có ghi chú. Xoá ghi chú trước khi đổi ngôn ngữ.`
 - Media lưu blob trong bảng `media`; field chỉ giữ `mediaId`. Giới hạn tạm cho slice này: 60 giây audio, 8 MB mỗi file, 20 MB mỗi note; MEDIA-1/2 sẽ thay bằng Opus/WebP và chốt lại hạn mức.
 - Ghi âm dùng codec trình duyệt hỗ trợ và lưu nguyên MIME; chưa chuyển Opus. Không ghi âm thì chọn file.
 - Media thuộc một note: thay/xoá field, xoá note hoặc xoá deck đều xoá row media không còn được tham chiếu trong cùng transaction.
@@ -42,7 +42,7 @@ Bộ thẻ đã lưu được trên SQLite/OPFS nhưng chưa có nội dung: `no
 - `e2e/notes.spec.ts`, `scripts/check-notes-schema.sh`, `scripts/copy-kuromoji.mjs`, `package.json` — e2e, fixture `sqlite3`, copy từ điển vào `public/kuromoji/` trước dev/build, script `test:unit`.
 
 ## Note types and cards
-Field chung: `key`, `label`, `kind` (`text | textarea | select | furigana | media`), `required`, `searchable`, `role` (`primary | reading | meaning | example | exampleVi`), `options`, `hint`. `media` có thêm `media: 'audio' | 'image'`.
+Field chung: `key`, `label`, `kind` (`text | textarea | select | furigana | media`), `required`, `searchable`, `role` (`primary | reading | meaning | example | exampleVi`), `options`, `hint`. `media` có thêm `media: 'audio' | 'image'`. Label hiển thị: `Biểu thức`, `Cách đọc`, `Furigana`, `Nghĩa (VI)`, `Ví dụ (JP)`, `Dịch ví dụ`, `Câu cloze`, `Cụm từ`, `IPA`, `Ngữ cảnh`, `Ví dụ`, `Đoạn hội thoại`, `Cách nói khác`, `Tag`; field chọn dùng label tiếng Việt/giữ nguyên tên kỹ thuật như `JLPT`, `CEFR`, `Register`.
 
 | Note type | Field bắt buộc | Field tìm kiếm | Field khác |
 |---|---|---|---|
@@ -71,9 +71,10 @@ Template seed (thứ tự này là `template_idx`; chỉ append, không reorder)
 - Toolbar: search `aria-label="Tìm ghi chú"`, select `Trạng thái` (`Tất cả`, `Mới`, `Đang học`, `Ôn tập`, `Học lại`), hàng tag là button `aria-pressed` (bấm lại để bỏ lọc), nút thêm.
 - Bảng theo COMPONENTS §13: table thật >1120; ≤1120 hàng thành card 2 cột; 390 một cột, target 44px. Hàng không phải control; chỉ nút Sửa/Xoá bên trong, mỗi nút có `aria-label` kèm biểu thức.
 - Empty: chưa có note → `Chưa có ghi chú.` + `Thêm một thẻ mới.`; có filter → `Không có ghi chú nào khớp.`.
+- Copy/aria cố định để test ổn định: dialog `Ghi chú mới` / `Sửa ghi chú`; nút lưu `Thêm ghi chú` / `Lưu ghi chú`; select deck `Chọn bộ thẻ`; select lọc `Trạng thái`; tag filter có accessible name `Lọc theo tag {tag}`; hàng có `Sửa {biểu thức}` và `Xoá {biểu thức}`.
 - `NoteDialog` mount mới mỗi lần mở, `<dialog>.showModal`, focus field đầu tiên, Esc đóng, lỗi required inline, nút `Huỷ` / `Thêm ghi chú` hoặc `Lưu ghi chú`. Field render đúng thứ tự note type; tag input ở cuối.
 - Gợi ý furigana: nút `Gợi ý cách đọc` chỉ ở field `kind: furigana`, disabled khi field đã có nội dung hoặc đang tải. Lần đầu hiện `Đang tải từ điển…`; lỗi hiện hint, không xoá nội dung người dùng.
-- Media: audio có `Ghi âm` / `Dừng`, `Chọn file`, `Nghe lại`, `Xoá`; ảnh có `Chọn ảnh`, preview với alt `Minh hoạ cho {biểu thức}`. Từ chối quyền micro → lỗi inline, không fallback.
+- Media: audio có `Ghi âm` / `Dừng`, `Chọn file`, `Nghe lại`, `Xoá`; ảnh có `Chọn ảnh` (input file), preview với alt `Minh hoạ cho {biểu thức}`. Từ chối quyền micro → lỗi inline, không fallback.
 - Phím `/` focus search khi đang ở view Ghi chú và focus không nằm trong input/textarea/select.
 - Copy tiếng Việt theo DESIGN §9; dùng token trong `theme.ts`, không hex; 390px không tràn.
 

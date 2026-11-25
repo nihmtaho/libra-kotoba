@@ -5,7 +5,7 @@ spec: ../specs/notes-management.md
 ---
 # Quản lý ghi chú, note type và media
 
-Stopped at: not started; T1 next
+Stopped at: tests-first written; T1 implementation next. `src/lib/notes.test.ts`, `e2e/notes.spec.ts` và `scripts/check-notes-schema.sh` đang đỏ có chủ đích vì chưa có `src/lib/notes.ts`, `src/db/notes.sql` và UI ghi chú.
 
 ## Checkpoint — after T1
 `npm run build` và `bash scripts/check-notes-schema.sh` xanh. DB mới ở version 2, hai note type seed đúng, chạy migration lần hai không nhân bản row.
