@@ -17,6 +17,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
 - "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (5 tests: create/reload, nested decks, edit/delete, persistence warning, storage error) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, dialogs and banners fit; `scrollWidth` 390; keyboard skip link and dialog flow work. The storage-error test intentionally aborts the worker and logs the expected console error; normal flows are clean. SQLite runs on OPFS; there is no silent memory fallback.
 - "Right" on 2026-11-25 (notes T1): `npm run verify`, `npm run build` and `bash scripts/check-notes-schema.sh` pass. Migration 2 seeds two note types (12 ja / 13 en fields, 4 / 5 templates); the worker returns both note types and an empty note list for a new deck. Notes e2e stays red until T3/T4.
+- "Right" on 2026-11-25 (agent guards): dialogs render only when needed (no `open` prop, so no prop-driven reset effect); `react/exhaustive-deps` and `react/set-state-in-effect` are errors; deck writes return `Result<_, AppError>` and the dialog renders `error.message` instead of inventing copy; library totals come from `library-totals.sql` through the repository, not from summing deck stats in the UI. `npm run verify`, `npm run build`, `e2e/decks.spec.ts` and `bash scripts/check-deck-stats.sh` pass.
 
 ## Module map
 
@@ -27,7 +28,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `docs/kotoba_deck/*` | Interactive HTML mockup: shell, study loops, mascot. | Reference only: hand-written JS/CSS, `localStorage` and fake FSRS; not the app. |
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
 | `src/features/` | Deck list, create/edit/delete dialogs, confirmation and nested parent label; notes and study views are placeholders. | Notes UI starts at T2; until then nonzero aggregate counts are only proven by `check-deck-stats.sh`; study is a placeholder. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface, SQLite/OPFS worker/client, migrations, schema, deck stats and note types/read path. | No note write path or notes UI; notes e2e is red until T3/T4. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations, schema, deck stats, library totals and note types/read path. | No note write path or notes UI; notes e2e is red until T3/T4. |
 
 ## Features
 

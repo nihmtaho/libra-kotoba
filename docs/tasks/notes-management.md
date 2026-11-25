@@ -7,6 +7,8 @@ spec: ../specs/notes-management.md
 
 Stopped at: T1 done; T2 next. Tests-first files are now green for unit/schema; notes e2e còn đỏ tới T3/T4.
 
+Prep before T4: dialogs mount on demand (no `open` prop), deck writes return `Result<_, AppError>` so the language-guard message reaches the inline alert, and library totals come from the repository instead of summing aggregate deck stats.
+
 ## Checkpoint — after T1
 `npm run build`, `npm run verify` và `bash scripts/check-notes-schema.sh` xanh. DB mới ở version 2, hai note type seed đúng, chạy migration lần hai không nhân bản row.
 
