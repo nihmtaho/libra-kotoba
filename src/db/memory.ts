@@ -1,4 +1,5 @@
 import type { Repository } from './repository';
+import { aggregateStats } from './types';
 import type { DeckWithStats } from './types';
 
 let decks: DeckWithStats[] = [];
@@ -30,6 +31,15 @@ export const memoryRepository: Repository = {
     return decks.map(clone);
   },
 
+  async libraryTotals() {
+    return {
+      deckCount: decks.length,
+      newCount: 0,
+      dueCount: 0,
+      totalNotes: 0,
+    };
+  },
+
   async createDeck(input) {
     const id = nextId++;
     const deck: DeckWithStats = {
@@ -39,25 +49,33 @@ export const memoryRepository: Repository = {
       glyph: input.glyph,
       description: input.description,
       parentId: input.parentId ?? null,
-      stats: {
+      stats: aggregateStats({
         deckId: id,
         newCount: 0,
         dueCount: 0,
         totalNotes: 0,
-      },
+      }),
     };
 
     decks = [...decks, deck];
-    return clone(deck);
+    return { ok: true, value: clone(deck) };
   },
 
   async updateDeck(id, input) {
     const current = decks.find((deck) => deck.id === id);
-    if (!current) throw new Error('Không tìm thấy bộ thẻ.');
+    if (!current) {
+      return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy bộ thẻ.' } };
+    }
 
     const parentId = input.parentId ?? null;
     if (parentId !== null && subtreeOf(id).has(parentId)) {
-      throw new Error('Không thể chọn chính bộ thẻ hoặc bộ thẻ con làm bộ thẻ cha.');
+      return {
+        ok: false,
+        error: {
+          code: 'DB_UNAVAILABLE',
+          message: 'Không thể chọn chính bộ thẻ hoặc bộ thẻ con làm bộ thẻ cha.',
+        },
+      };
     }
 
     const updated: DeckWithStats = {
@@ -70,17 +88,19 @@ export const memoryRepository: Repository = {
     };
 
     decks = decks.map((deck) => (deck.id === id ? updated : deck));
-    return clone(updated);
+    return { ok: true, value: clone(updated) };
   },
 
   async deleteDeck(id, strategy) {
     const current = decks.find((deck) => deck.id === id);
-    if (!current) throw new Error('Không tìm thấy bộ thẻ.');
+    if (!current) {
+      return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy bộ thẻ.' } };
+    }
 
     if (strategy === 'cascade') {
       const removed = subtreeOf(id);
       decks = decks.filter((deck) => !removed.has(deck.id));
-      return;
+      return { ok: true, value: undefined };
     }
 
     decks = decks
@@ -88,6 +108,7 @@ export const memoryRepository: Repository = {
       .map((deck) => (
         deck.parentId === id ? { ...deck, parentId: current.parentId } : deck
       ));
+    return { ok: true, value: undefined };
   },
 
   async listNoteTypes() {

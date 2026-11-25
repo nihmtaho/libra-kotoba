@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 import type { ReactNode } from 'react';
-import type { Totals } from '../state/decks';
+import type { LibraryTotals } from '../db/types';
 import type { View } from '../state/ui';
 import { Dock } from './Dock';
 import { MobileBar } from './MobileBar';
@@ -59,7 +59,7 @@ const Main = styled.main`
 export interface AppShellProps {
   view: View;
   onNavigate: (view: View) => void;
-  totals: Totals;
+  totals: LibraryTotals;
   children: ReactNode;
 }
 

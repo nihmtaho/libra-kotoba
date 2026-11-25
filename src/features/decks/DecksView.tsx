@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { DeckWithStats } from '../../db/types';
-import { decksAtom, totalsAtom, totalsOf } from '../../state/decks';
+import { decksAtom, totalsAtom } from '../../state/decks';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -49,20 +49,16 @@ const Grid = styled.div`
 
 export function DecksView() {
   const decks = useAtomValue(decksAtom);
+  const totals = useAtomValue(totalsAtom);
   const setView = useSetAtom(viewAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
-  const setTotals = useSetAtom(totalsAtom);
   const [formOpen, setFormOpen] = useState(false);
   const [editingDeck, setEditingDeck] = useState<DeckWithStats | null>(null);
   const [deletingDeck, setDeletingDeck] = useState<DeckWithStats | null>(null);
 
-  const totals = useMemo(() => totalsOf(decks), [decks]);
   const deckNames = useMemo(() => new Map(decks.map((deck) => [deck.id, deck.name])), [decks]);
   const hasDecks = decks.length > 0;
 
-  useEffect(() => {
-    setTotals(totals);
-  }, [setTotals, totals]);
   const childCount = deletingDeck
     ? decks.filter((deck) => deck.parentId === deletingDeck.id).length
     : 0;
@@ -123,7 +119,6 @@ export function DecksView() {
 
       {formOpen ? (
         <DeckDialog
-          open
           decks={decks}
           deck={editingDeck}
           onClose={() => setFormOpen(false)}
@@ -131,7 +126,6 @@ export function DecksView() {
       ) : null}
       {deletingDeck ? (
         <DeleteDeckDialog
-          open
           deck={deletingDeck}
           childCount={childCount}
           onClose={() => setDeletingDeck(null)}

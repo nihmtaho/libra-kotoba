@@ -9,8 +9,10 @@ command -v sqlite3 >/dev/null 2>&1 ||
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 schema="$root/src/db/schema.sql"
 query_file="$root/src/db/queries/deck-stats.sql"
+library_file="$root/src/db/queries/library-totals.sql"
 [ -f "$schema" ] || { echo "FAIL missing $schema" >&2; exit 1; }
 [ -f "$query_file" ] || { echo "FAIL missing $query_file" >&2; exit 1; }
+[ -f "$library_file" ] || { echo "FAIL missing $library_file" >&2; exit 1; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/deck-stats.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -88,5 +90,19 @@ c=$(stat_value 2 due_count)
 check "child due_count = own + grandchild" "$c" "$((child_own_due + g))"
 p=$(stat_value 1 due_count)
 check "parent due_count = own + child" "$p" "$((parent_own_due + c))"
+
+# Library totals use one flat query; they must equal the root deck's aggregate stats.
+library=$(sed "s/?/$now/" "$library_file" | sed 's/;$//')
+library_value() {
+  sqlite3 "$db" "SELECT $1 FROM ($library);"
+}
+check "library deck_count" "$(library_value deck_count)" 3
+root_notes=$(stat_value 1 total_notes)
+check "library total_notes = root deck stats" "$(library_value total_notes)" "$root_notes"
+
+root_new=$(stat_value 1 new_count)
+check "library new_count = root deck stats" "$(library_value new_count)" "$root_new"
+root_due=$(stat_value 1 due_count)
+check "library due_count = root deck stats" "$(library_value due_count)" "$root_due"
 
 echo "PASS deck-stats: schema idempotent, parent/child/grandchild stats aggregate correctly"

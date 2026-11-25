@@ -1,10 +1,25 @@
 import type { Repository } from '../repository';
-import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, Note, NoteType, UpdateDeckInput } from '../types';
+import { aggregateStats } from '../types';
+import type { AppError, CreateDeckInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
   resolve: (data: unknown) => void;
   reject: (error: Error) => void;
+}
+
+class WorkerFailure extends Error {
+  constructor(readonly detail: AppError) {
+    super(detail.message);
+  }
+}
+
+function toAppError(error: unknown): AppError {
+  if (error instanceof WorkerFailure) return error.detail;
+  return {
+    code: 'DB_UNAVAILABLE',
+    message: error instanceof Error ? error.message : 'Không truy cập được dữ liệu cục bộ.',
+  };
 }
 
 function toDeck(record: DeckRecord): DeckWithStats {
@@ -15,12 +30,12 @@ function toDeck(record: DeckRecord): DeckWithStats {
     glyph: record.glyph ?? '',
     description: record.description ?? '',
     parentId: record.parentId,
-    stats: {
+    stats: aggregateStats({
       deckId: record.id,
       newCount: record.newCount,
       dueCount: record.dueCount,
       totalNotes: record.totalNotes,
-    },
+    }),
   };
 }
 
@@ -34,18 +49,24 @@ export class SqliteRepository implements Repository {
     return rows.map(toDeck);
   }
 
-  async createDeck(input: CreateDeckInput): Promise<DeckWithStats> {
-    const row = await this.request<DeckRecord>({ type: 'createDeck', input });
-    return toDeck(row);
+  async libraryTotals(): Promise<LibraryTotals> {
+    return this.request<LibraryTotals>({ type: 'libraryTotals' });
   }
 
-  async updateDeck(id: number, input: UpdateDeckInput): Promise<DeckWithStats> {
-    const row = await this.request<DeckRecord>({ type: 'updateDeck', deckId: id, input });
-    return toDeck(row);
+  async createDeck(input: CreateDeckInput): Promise<Result<DeckWithStats>> {
+    return this.write(async () => toDeck(await this.request<DeckRecord>({ type: 'createDeck', input })));
   }
 
-  async deleteDeck(id: number, strategy: DeleteDeckStrategy): Promise<void> {
-    await this.request<null>({ type: 'deleteDeck', deckId: id, strategy });
+  async updateDeck(id: number, input: UpdateDeckInput): Promise<Result<DeckWithStats>> {
+    return this.write(async () => toDeck(
+      await this.request<DeckRecord>({ type: 'updateDeck', deckId: id, input }),
+    ));
+  }
+
+  async deleteDeck(id: number, strategy: DeleteDeckStrategy): Promise<Result<void>> {
+    return this.write(async () => {
+      await this.request<null>({ type: 'deleteDeck', deckId: id, strategy });
+    });
   }
 
   async listNoteTypes(): Promise<NoteType[]> {
@@ -60,6 +81,14 @@ export class SqliteRepository implements Repository {
     this.worker?.terminate();
     this.fail(new Error('SQLite worker đã được khởi động lại.'));
     this.worker = undefined;
+  }
+
+  private async write<T>(run: () => Promise<T>): Promise<Result<T>> {
+    try {
+      return { ok: true, value: await run() };
+    } catch (error) {
+      return { ok: false, error: toAppError(error) };
+    }
   }
 
   private request<T>(payload: WorkerRequestPayload): Promise<T> {
@@ -87,7 +116,7 @@ export class SqliteRepository implements Repository {
 
       this.pending.delete(response.id);
       if (response.ok) pending.resolve(response.data);
-      else pending.reject(new Error(response.error));
+      else pending.reject(new WorkerFailure(response.error));
     };
 
     worker.onerror = (event) => {
