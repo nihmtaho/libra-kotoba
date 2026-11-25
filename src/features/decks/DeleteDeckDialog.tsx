@@ -88,12 +88,6 @@ export function DeleteDeckDialog({ open, deck, childCount, onClose }: DeleteDeck
     }
   }, [open, deck]);
 
-  useEffect(() => {
-    if (!open) return;
-    setSaving(false);
-    setError(null);
-  }, [open, deck]);
-
   async function confirm(strategy: DeleteDeckStrategy) {
     if (!deck) return;
 
