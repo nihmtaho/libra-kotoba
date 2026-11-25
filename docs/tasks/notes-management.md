@@ -5,19 +5,21 @@ spec: ../specs/notes-management.md
 ---
 # Quản lý ghi chú, note type và media
 
-Stopped at: tests-first written; T1 implementation next. `src/lib/notes.test.ts`, `e2e/notes.spec.ts` và `scripts/check-notes-schema.sh` đang đỏ có chủ đích vì chưa có `src/lib/notes.ts`, `src/db/notes.sql` và UI ghi chú.
+Stopped at: T1 done; T2 next. Tests-first files are now green for unit/schema; notes e2e còn đỏ tới T3/T4.
 
 ## Checkpoint — after T1
-`npm run build` và `bash scripts/check-notes-schema.sh` xanh. DB mới ở version 2, hai note type seed đúng, chạy migration lần hai không nhân bản row.
+`npm run build`, `npm run verify` và `bash scripts/check-notes-schema.sh` xanh. DB mới ở version 2, hai note type seed đúng, chạy migration lần hai không nhân bản row.
 
-- [ ] **T1 — Migration 2 + note type + read path**
-      Done means: `bash scripts/check-notes-schema.sh` pass; `npm run build` pass; `listNoteTypes` và `listNotes` trả đúng JSON từ worker; mở DB version 1 rồi mở lại chỉ chạy migration 2 một lần.
-      Touches: `src/db/notes.sql`, `src/db/migrations.ts`, `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `scripts/check-notes-schema.sh`
+Verified 2026-11-25: 8/8 unit tests, lint, typecheck, build and schema fixture pass. Worker trả 2 note type (12 field ja, 13 field en; 4/5 template) và `listNotes` rỗng cho deck mới.
+
+- [x] **T1 — Schema v2 + note type + logic/read path**
+      Done means: `npm run test:unit`, `npm run lint`, `npm run typecheck`, `npm run build` và `bash scripts/check-notes-schema.sh` pass; `listNoteTypes` và `listNotes` trả đúng JSON từ worker; mở DB version 1 rồi mở lại chỉ chạy migration 2 một lần.
+      Touches: `src/db/notes.sql`, `src/db/migrations.ts`, `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/lib/notes.ts`, `src/lib/notes.test.ts`, `scripts/check-notes-schema.sh`
       Reads: `src/db/schema.sql`, `src/db/queries/deck-stats.sql`
 
 - [ ] **T2 — Form ghi chú + tạo note + sinh card**
-      Done means: `npm run test:e2e -- --grep "notes: add and reload"` pass; `npm run test:unit` pass; `@types/node` có trong devDependencies để `tsc` hiểu `node:test`; note tạo trong browser còn sau reload, cloze tự sinh, stats deck tăng đúng số card (3 mới cho note ja có ví dụ khớp), card trùng bị chặn. Ruby được kiểm ở T3.
-      Touches: `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/lib/notes.ts`, `src/lib/notes.test.ts`, `src/state/notes.ts`, `src/features/notes/NotesView.tsx`, `src/features/notes/NoteDialog.tsx`, `src/App.tsx`, `package.json` (`test:unit`), `e2e/notes.spec.ts`
+      Done means: `npm run test:e2e -- --grep "notes: add and reload"` pass; `npm run verify` pass; note tạo trong browser còn sau reload, cloze tự sinh, stats deck tăng đúng số card (3 mới cho note ja có ví dụ khớp), card trùng bị chặn. Ruby được kiểm ở T3.
+      Touches: `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/state/notes.ts`, `src/features/notes/NotesView.tsx`, `src/features/notes/NoteDialog.tsx`, `src/App.tsx`, `e2e/notes.spec.ts`
       Depends on: T1
 
 - [ ] **T3 — Bảng ghi chú + tìm kiếm + lọc + furigana**

@@ -89,4 +89,12 @@ export const memoryRepository: Repository = {
         deck.parentId === id ? { ...deck, parentId: current.parentId } : deck
       ));
   },
+
+  async listNoteTypes() {
+    return [];
+  },
+
+  async listNotes() {
+    return [];
+  },
 };

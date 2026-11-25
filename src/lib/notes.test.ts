@@ -56,7 +56,8 @@ test('parseFurigana turns Anki syntax into ruby segments', () => {
     { text: 'をします' },
   ]);
   assert.deepEqual(parseFurigana('A 漢字[かんじ] B'), [
-    { text: 'A 漢字', reading: 'かんじ' },
+    { text: 'A ' },
+    { text: '漢字', reading: 'かんじ' },
     { text: ' B' },
   ]);
   assert.deepEqual(parseFurigana('準備['), [{ text: '準備[' }]);

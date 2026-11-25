@@ -1,5 +1,5 @@
 import type { Repository } from '../repository';
-import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, UpdateDeckInput } from '../types';
+import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, Note, NoteType, UpdateDeckInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -46,6 +46,14 @@ export class SqliteRepository implements Repository {
 
   async deleteDeck(id: number, strategy: DeleteDeckStrategy): Promise<void> {
     await this.request<null>({ type: 'deleteDeck', deckId: id, strategy });
+  }
+
+  async listNoteTypes(): Promise<NoteType[]> {
+    return this.request<NoteType[]>({ type: 'listNoteTypes' });
+  }
+
+  async listNotes(deckId: number): Promise<Note[]> {
+    return this.request<Note[]>({ type: 'listNotes', deckId });
   }
 
   reset(): void {

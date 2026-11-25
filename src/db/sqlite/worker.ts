@@ -3,7 +3,8 @@ import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm'
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import { runMigrations } from '../migrations';
-import type { CreateDeckInput, DeleteDeckStrategy, UpdateDeckInput } from '../types';
+import type { CreateDeckInput, DeleteDeckStrategy, Language, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
+import { noteStatus } from '../../lib/notes';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -172,11 +173,123 @@ function deleteDeck(db: Database, deckId: number, strategy: DeleteDeckStrategy):
   }
 }
 
-function serializeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+const NOTE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'select', 'furigana', 'media']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function respond(response: WorkerResponse): void {
+function parseJson(value: SqlValue): unknown {
+  if (typeof value !== 'string') return null;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function isNoteField(value: unknown): value is NoteField {
+  return isRecord(value)
+    && typeof value.key === 'string'
+    && typeof value.label === 'string'
+    && typeof value.kind === 'string'
+    && NOTE_KINDS.has(value.kind);
+}
+
+function isNoteTemplate(value: unknown): value is NoteTemplate {
+  return isRecord(value)
+    && typeof value.key === 'string'
+    && typeof value.name === 'string'
+    && Array.isArray(value.requires)
+    && value.requires.every((item) => typeof item === 'string')
+    && typeof value.front === 'string'
+    && typeof value.back === 'string';
+}
+
+function parseNoteFields(value: SqlValue): NoteFields {
+  const raw = parseJson(value);
+  if (!isRecord(raw)) return {};
+
+  const fields: NoteFields = {};
+  for (const [key, item] of Object.entries(raw)) {
+    if (typeof item === 'string') fields[key] = item;
+    else if (isRecord(item) && typeof item.mediaId === 'number') {
+      fields[key] = { mediaId: item.mediaId };
+    }
+  }
+  return fields;
+}
+
+function parseTags(value: SqlValue): string[] {
+  const raw = parseJson(value);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((tag): tag is string => typeof tag === 'string');
+}
+
+function toLanguage(value: SqlValue): Language {
+  return value === 'en' ? 'en' : 'ja';
+}
+
+function listNoteTypes(db: Database): NoteType[] {
+  const rows = db.selectObjects(
+    'SELECT id, name, language, fields_json, templates_json FROM note_types ORDER BY id',
+  );
+
+  return rows.map((row) => {
+    const rawFields = parseJson(row.fields_json);
+    const rawTemplates = parseJson(row.templates_json);
+    return {
+      id: Number(row.id),
+      name: String(row.name ?? ''),
+      language: toLanguage(row.language),
+      fields: Array.isArray(rawFields) ? rawFields.filter(isNoteField) : [],
+      templates: Array.isArray(rawTemplates) ? rawTemplates.filter(isNoteTemplate) : [],
+    };
+  });
+}
+
+function listNotes(db: Database, deckId: number): Note[] {
+  const rows = db.selectObjects(
+    `SELECT id, deck_id, note_type_id, fields_json, tags, created_at, updated_at
+     FROM notes
+     WHERE deck_id = ?
+     ORDER BY updated_at DESC, id DESC`,
+    [deckId],
+  );
+  const cardRows = db.selectObjects(
+    `SELECT c.note_id, c.state
+     FROM cards c JOIN notes n ON n.id = c.note_id
+     WHERE n.deck_id = ?`,
+    [deckId],
+  );
+
+  const states = new Map<number, number[]>();
+  for (const card of cardRows) {
+    if (card.state == null) continue;
+    const noteId = Number(card.note_id);
+    const list = states.get(noteId) ?? [];
+    list.push(Number(card.state));
+    states.set(noteId, list);
+  }
+
+  return rows.map((row) => {
+    const id = Number(row.id);
+    return {
+      id,
+      deckId: Number(row.deck_id),
+      noteTypeId: Number(row.note_type_id),
+      fields: parseNoteFields(row.fields_json),
+      tags: parseTags(row.tags),
+      status: noteStatus(states.get(id) ?? []),
+      createdAt: Number(row.created_at ?? 0),
+      updatedAt: Number(row.updated_at ?? 0),
+    };
+  });
+}
+
+function serializeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}function respond(response: WorkerResponse): void {
   self.postMessage(response);
 }
 
@@ -201,6 +314,12 @@ async function handle(request: WorkerRequest): Promise<void> {
       case 'deleteDeck':
         deleteDeck(db, request.deckId, request.strategy);
         respond({ id: request.id, ok: true, data: null });
+        break;
+      case 'listNoteTypes':
+        respond({ id: request.id, ok: true, data: listNoteTypes(db) });
+        break;
+      case 'listNotes':
+        respond({ id: request.id, ok: true, data: listNotes(db, request.deckId) });
         break;
     }
   } catch (error) {

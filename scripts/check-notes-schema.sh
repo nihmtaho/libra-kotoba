@@ -43,6 +43,16 @@ check "ja fields valid JSON" \
 check "en fields valid JSON" \
   "$(sqlite3 "$db" "SELECT json_valid(fields_json) FROM note_types WHERE id = 2;")" 1
 
+# Upgrade path: an existing version-1 database keeps its rows and gets version 2.
+upgrade="$tmp/upgrade.db"
+sqlite3 "$upgrade" <"$schema"
+sqlite3 "$upgrade" "INSERT INTO decks (id, name, language) VALUES (9, 'Old deck', 'en');"
+sqlite3 "$upgrade" <"$notes_sql"
+check "version-1 deck survives the upgrade" \
+  "$(sqlite3 "$upgrade" "SELECT COUNT(*) FROM decks WHERE id = 9;")" 1
+check "upgrade sets schema_version" \
+  "$(sqlite3 "$upgrade" "SELECT value FROM meta WHERE key = 'schema_version';")" 2
+
 check "unique card index exists" \
   "$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_cards_note_template';")" 1
 

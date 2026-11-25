@@ -11,10 +11,12 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Install: `npm install`
 - Dev: `npm run dev` → http://localhost:5173
 - Build: `npm run build` (TypeScript + Vite)
-- Tests: `npm run test:unit` (note logic; red until T2) and `npm run test:e2e` (Playwright: create/reload, nested decks, edit/delete, persistence warning, storage error).
+- Lint: `npm run lint` (oxlint). Verify: `npm run verify` (lint + typecheck + unit); the pre-commit hook runs it.
+- Tests: `npm run test:unit` (note logic, green from T1) and `npm run test:e2e` (Playwright: create/reload, nested decks, edit/delete, persistence warning, storage error); the pre-push hook runs e2e.
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md docs/specs/notes-management.md docs/tasks/notes-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
 - "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (5 tests: create/reload, nested decks, edit/delete, persistence warning, storage error) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, dialogs and banners fit; `scrollWidth` 390; keyboard skip link and dialog flow work. The storage-error test intentionally aborts the worker and logs the expected console error; normal flows are clean. SQLite runs on OPFS; there is no silent memory fallback.
+- "Right" on 2026-11-25 (notes T1): `npm run verify`, `npm run build` and `bash scripts/check-notes-schema.sh` pass. Migration 2 seeds two note types (12 ja / 13 en fields, 4 / 5 templates); the worker returns both note types and an empty note list for a new deck. Notes e2e stays red until T3/T4.
 
 ## Module map
 
@@ -24,8 +26,8 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Source of truth for UI: design rules, component contracts and live browser styleguide. | Rules are prose; the static styleguide does not enforce them in code, so app components can drift unless checked. |
 | `docs/kotoba_deck/*` | Interactive HTML mockup: shell, study loops, mascot. | Reference only: hand-written JS/CSS, `localStorage` and fake FSRS; not the app. |
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
-| `src/features/` | Deck list, create/edit/delete dialogs, confirmation and nested parent label; notes and study views are placeholders. | Notes spec is ready but not built, so nonzero aggregate counts are only proven by `check-deck-stats.sh`; study is a placeholder. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface, SQLite/OPFS worker/client, migrations, schema and stats query. | List/create/edit/delete, nesting, aggregate stats and persistence guardrails are wired; no notes/cards yet. |
+| `src/features/` | Deck list, create/edit/delete dialogs, confirmation and nested parent label; notes and study views are placeholders. | Notes UI starts at T2; until then nonzero aggregate counts are only proven by `check-deck-stats.sh`; study is a placeholder. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface, SQLite/OPFS worker/client, migrations, schema, deck stats and note types/read path. | No note write path or notes UI; notes e2e is red until T3/T4. |
 
 ## Features
 
@@ -34,7 +36,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
 | Deck CRUD, nesting, live stats (DECK-1–5) | in progress | deck management slice done (T1–T4); quick-study/parent-study actions pending | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
-| Notes, tags, search, furigana, note types (NOTE-1–9) | specced | tests-first written (red); T1 implementation next | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
+| Notes, tags, search, furigana, note types (NOTE-1–9) | in progress | T1 done (schema v2 + note types + read path); T2 next | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
 | Flashcards, two directions, 4-grade review (STUDY-1–4) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Cell typing and free typing (STUDY-5–13) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Cloze and dialogue response (STUDY-14–18) | planned | not started | `docs/prd/PRD.md` §2.3 |
@@ -68,7 +70,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Execute `docs/tasks/notes-management.md` at T1: migration 2, seeded note types and the read path.
-2. T2 then makes the red unit tests green (pure note logic, create note, card generation), followed by T3–T6.
+1. Execute `docs/tasks/notes-management.md` at T2: note editor, create note and card generation.
+2. Then T3–T4 (list/search/filter, edit/delete, card sync), followed by T5 furigana suggestion and T6 media.
 3. After notes, wire the flashcard study loop to `ts-fsrs`, then typing and cloze.
 4. Add deck quick-study actions (DECK-4) and parent-deck merged study (DECK-5) when the study slice exists.
