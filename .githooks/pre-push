@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# pre-push: full browser suite before sharing a branch.
+# Bypass once with: git push --no-verify
+set -eu
+
+npm run test:e2e

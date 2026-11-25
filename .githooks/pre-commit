@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
-# pre-commit hook: refuse commits made directly on main/master.
-# Override once with:  ALLOW_MAIN=1 git commit ...
+# pre-commit: block main/master and run lint + typecheck + unit tests.
+# Override the branch guard once with:  ALLOW_MAIN=1 git commit ...
+# Bypass everything once with:         git commit --no-verify
 set -eu
 BRANCH=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")
 case "$BRANCH" in
@@ -11,4 +12,5 @@ case "$BRANCH" in
       exit 1
     fi ;;
 esac
-exit 0
+
+npm run verify
