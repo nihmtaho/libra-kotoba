@@ -84,13 +84,12 @@ function subtreeIds(decks: DeckWithStats[], rootId: number): Set<number> {
 }
 
 export interface DeckDialogProps {
-  open: boolean;
   decks: DeckWithStats[];
   deck?: DeckWithStats | null;
   onClose: () => void;
 }
 
-export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
+export function DeckDialog({ decks, deck, onClose }: DeckDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const createDeck = useSetAtom(createDeckAtom);
@@ -109,17 +108,10 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-      requestAnimationFrame(() => nameRef.current?.focus());
-    }
-
-    if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    requestAnimationFrame(() => nameRef.current?.focus());
+  }, []);
 
   function changeLanguage(next: Language) {
     setLanguage(next);
@@ -157,11 +149,12 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
         parentId,
       };
 
-      if (deck) await updateDeck(deck.id, input);
-      else await createDeck(input);
+      const result = deck ? await updateDeck(deck.id, input) : await createDeck(input);
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
       onClose();
-    } catch {
-      setError('Không lưu được bộ thẻ. Thử lại.');
     } finally {
       setSaving(false);
     }

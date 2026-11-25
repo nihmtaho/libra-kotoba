@@ -16,9 +16,34 @@ export interface DeckStats {
   totalNotes: number;
 }
 
-export interface DeckWithStats extends Deck {
-  stats: DeckStats;
+declare const aggregate: unique symbol;
+
+// Marks stats that already include every descendant, so they must never be summed again.
+export type AggregateStats = DeckStats & { readonly [aggregate]: true };
+
+export function aggregateStats(stats: DeckStats): AggregateStats {
+  return stats as AggregateStats;
 }
+
+export interface DeckWithStats extends Deck {
+  stats: AggregateStats;
+}
+
+export interface LibraryTotals {
+  deckCount: number;
+  newCount: number;
+  dueCount: number;
+  totalNotes: number;
+}
+
+export type AppErrorCode = 'DECK_HAS_NOTES' | 'DB_UNAVAILABLE';
+
+export interface AppError {
+  code: AppErrorCode;
+  message: string;
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: AppError };
 
 export interface CreateDeckInput {
   name: string;

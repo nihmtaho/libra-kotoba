@@ -7,7 +7,9 @@
   },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn",
+    "react/exhaustive-deps": "error",
+    "react/set-state-in-effect": "error",
+    "preserve-caught-error": "error",
     "react/react-in-jsx-scope": "off",
     "react/no-unstable-nested-components": "off"
   },

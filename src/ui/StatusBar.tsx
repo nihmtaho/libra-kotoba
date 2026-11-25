@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 import { repositoryLabel } from '../db';
-import type { Totals } from '../state/decks';
+import type { LibraryTotals } from '../db/types';
 
 const Bar = styled.footer`
   position: sticky;
@@ -25,7 +25,7 @@ const Bar = styled.footer`
   }
 `;
 
-export function StatusBar({ totals }: { totals: Totals }) {
+export function StatusBar({ totals }: { totals: LibraryTotals }) {
   return (
     <Bar>
       <span>

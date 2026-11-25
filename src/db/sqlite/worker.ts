@@ -2,8 +2,9 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
+import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { CreateDeckInput, DeleteDeckStrategy, Language, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
+import type { AppError, CreateDeckInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
 import { noteStatus } from '../../lib/notes';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -70,6 +71,16 @@ function listDecks(db: Database): DeckRecord[] {
   const stats = deckStats(db);
   const rows = db.selectObjects(`SELECT ${deckColumns} FROM decks ORDER BY id`);
   return rows.map((row) => toRecord(row, stats));
+}
+
+function libraryTotals(db: Database): LibraryTotals {
+  const row = db.selectObject(libraryTotalsSql, [Date.now()]);
+  return {
+    deckCount: Number(row?.deck_count ?? 0),
+    newCount: Number(row?.new_count ?? 0),
+    dueCount: Number(row?.due_count ?? 0),
+    totalNotes: Number(row?.total_notes ?? 0),
+  };
 }
 
 function createDeck(db: Database, input: CreateDeckInput): DeckRecord {
@@ -287,9 +298,14 @@ function listNotes(db: Database, deckId: number): Note[] {
   });
 }
 
-function serializeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}function respond(response: WorkerResponse): void {
+function serializeError(error: unknown): AppError {
+  return {
+    code: 'DB_UNAVAILABLE',
+    message: error instanceof Error ? error.message : 'Không truy cập được dữ liệu cục bộ.',
+  };
+}
+
+function respond(response: WorkerResponse): void {
   self.postMessage(response);
 }
 
@@ -320,6 +336,9 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'listNotes':
         respond({ id: request.id, ok: true, data: listNotes(db, request.deckId) });
+        break;
+      case 'libraryTotals':
+        respond({ id: request.id, ok: true, data: libraryTotals(db) });
         break;
     }
   } catch (error) {
