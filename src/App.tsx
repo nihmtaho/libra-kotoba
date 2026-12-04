@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { DecksView } from './features/decks/DecksView';
+import { NotesView } from './features/notes/NotesView';
 import { ComingSoon } from './features/study/ComingSoon';
 import {
   persistenceAtom,
@@ -76,7 +77,11 @@ export default function App() {
         )}
       >
         <Suspense fallback={<ViewLoading aria-busy="true">Đang mở Kotoba…</ViewLoading>}>
-          {view === 'decks' ? <DecksView /> : <ComingSoon view={view} />}
+          {view === 'decks'
+            ? <DecksView />
+            : view === 'notes'
+              ? <NotesView />
+              : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>

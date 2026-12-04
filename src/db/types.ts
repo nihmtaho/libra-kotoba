@@ -109,3 +109,10 @@ export interface Note {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface CreateNoteInput {
+  deckId: number;
+  noteTypeId: number;
+  fields: NoteFields;
+  tags: string[];
+}

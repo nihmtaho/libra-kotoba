@@ -1,9 +1,11 @@
 import type { Repository } from './repository';
 import { aggregateStats } from './types';
-import type { DeckWithStats } from './types';
+import type { DeckWithStats, Note } from './types';
 
 let decks: DeckWithStats[] = [];
+let notes: Note[] = [];
 let nextId = 1;
+let nextNoteId = 1;
 
 function clone(deck: DeckWithStats): DeckWithStats {
   return { ...deck, stats: { ...deck.stats } };
@@ -115,7 +117,26 @@ export const memoryRepository: Repository = {
     return [];
   },
 
-  async listNotes() {
-    return [];
+  async listNotes(deckId) {
+    return notes
+      .filter((note) => note.deckId === deckId)
+      .map((note) => ({ ...note, fields: { ...note.fields }, tags: [...note.tags] }));
+  },
+
+  async createNote(input) {
+    const now = Date.now();
+    const note: Note = {
+      id: nextNoteId++,
+      deckId: input.deckId,
+      noteTypeId: input.noteTypeId,
+      fields: { ...input.fields },
+      tags: [...input.tags],
+      status: 'new',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    notes = [...notes, note];
+    return { ok: true, value: { ...note, fields: { ...note.fields }, tags: [...note.tags] } };
   },
 };

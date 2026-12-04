@@ -4,8 +4,8 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, CreateDeckInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
-import { noteStatus } from '../../lib/notes';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
+import { applicableTemplates, autoCloze, normalizeTags, noteStatus } from '../../lib/notes';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -241,22 +241,28 @@ function toLanguage(value: SqlValue): Language {
   return value === 'en' ? 'en' : 'ja';
 }
 
+function parseNoteFieldList(value: SqlValue): NoteField[] {
+  const raw = parseJson(value);
+  return Array.isArray(raw) ? raw.filter(isNoteField) : [];
+}
+
+function parseNoteTemplateList(value: SqlValue): NoteTemplate[] {
+  const raw = parseJson(value);
+  return Array.isArray(raw) ? raw.filter(isNoteTemplate) : [];
+}
+
 function listNoteTypes(db: Database): NoteType[] {
   const rows = db.selectObjects(
     'SELECT id, name, language, fields_json, templates_json FROM note_types ORDER BY id',
   );
 
-  return rows.map((row) => {
-    const rawFields = parseJson(row.fields_json);
-    const rawTemplates = parseJson(row.templates_json);
-    return {
-      id: Number(row.id),
-      name: String(row.name ?? ''),
-      language: toLanguage(row.language),
-      fields: Array.isArray(rawFields) ? rawFields.filter(isNoteField) : [],
-      templates: Array.isArray(rawTemplates) ? rawTemplates.filter(isNoteTemplate) : [],
-    };
-  });
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name ?? ''),
+    language: toLanguage(row.language),
+    fields: parseNoteFieldList(row.fields_json),
+    templates: parseNoteTemplateList(row.templates_json),
+  }));
 }
 
 function listNotes(db: Database, deckId: number): Note[] {
@@ -298,6 +304,98 @@ function listNotes(db: Database, deckId: number): Note[] {
   });
 }
 
+function normalizeFields(input: NoteFields): NoteFields {
+  const fields: NoteFields = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (typeof value === 'string') fields[key] = value;
+    else if (isRecord(value) && typeof value.mediaId === 'number') {
+      fields[key] = { mediaId: value.mediaId };
+    }
+  }
+  return fields;
+}
+
+function applyAutoCloze(definitions: NoteField[], fields: NoteFields): void {
+  const primary = definitions.find((field) => field.role === 'primary');
+  const example = definitions.find((field) => field.role === 'example');
+  const hasCloze = definitions.some((field) => field.key === 'cloze');
+  if (!primary || !example || !hasCloze) return;
+
+  const primaryValue = fields[primary.key];
+  const exampleValue = fields[example.key];
+  const clozeValue = fields.cloze;
+  fields.cloze = autoCloze(
+    typeof primaryValue === 'string' ? primaryValue : '',
+    typeof exampleValue === 'string' ? exampleValue : '',
+    typeof clozeValue === 'string' ? clozeValue : '',
+  );
+}
+
+function createNote(db: Database, input: CreateNoteInput): Note {
+  const deck = db.selectObject('SELECT language FROM decks WHERE id = ?', [input.deckId]);
+  if (!deck) throw new Error('Không tìm thấy bộ thẻ.');
+
+  const typeRow = db.selectObject(
+    'SELECT language, fields_json, templates_json FROM note_types WHERE id = ?',
+    [input.noteTypeId],
+  );
+  if (!typeRow) throw new Error('Không tìm thấy kiểu ghi chú.');
+  if (toLanguage(typeRow.language) !== toLanguage(deck.language)) {
+    throw new Error('Kiểu ghi chú không khớp ngôn ngữ bộ thẻ.');
+  }
+
+  const fields = normalizeFields(input.fields);
+  const definitions = parseNoteFieldList(typeRow.fields_json);
+  applyAutoCloze(definitions, fields);
+
+  const templates = parseNoteTemplateList(typeRow.templates_json);
+  const templateIndexes = applicableTemplates(fields, templates);
+  const tags = normalizeTags(input.tags.join(','));
+  const now = Date.now();
+
+  let noteId = 0;
+  db.exec('BEGIN');
+  try {
+    db.exec({
+      sql: `INSERT INTO notes (deck_id, note_type_id, fields_json, tags, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+      bind: [
+        input.deckId,
+        input.noteTypeId,
+        JSON.stringify(fields),
+        JSON.stringify(tags),
+        now,
+        now,
+      ],
+    });
+    noteId = Number(db.selectValue('SELECT last_insert_rowid()'));
+
+    for (const templateIdx of templateIndexes) {
+      db.exec({
+        sql: `INSERT INTO cards (note_id, template_idx, due, reps, lapses, state)
+              VALUES (?, ?, ?, 0, 0, 0)`,
+        bind: [noteId, templateIdx, now],
+      });
+    }
+
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  return {
+    id: noteId,
+    deckId: input.deckId,
+    noteTypeId: input.noteTypeId,
+    fields,
+    tags,
+    status: 'new',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 function serializeError(error: unknown): AppError {
   return {
     code: 'DB_UNAVAILABLE',
@@ -336,6 +434,9 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'listNotes':
         respond({ id: request.id, ok: true, data: listNotes(db, request.deckId) });
+        break;
+      case 'createNote':
+        respond({ id: request.id, ok: true, data: createNote(db, request.input) });
         break;
       case 'libraryTotals':
         respond({ id: request.id, ok: true, data: libraryTotals(db) });

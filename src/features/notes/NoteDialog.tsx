@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useSetAtom } from 'jotai';
+import styled from 'styled-components';
+import type { NoteField, NoteFields, NoteType } from '../../db/types';
+import { normalizeTags } from '../../lib/notes';
+import { createNoteAtom } from '../../state/notes';
+import { Button } from '../../ui/Button';
+import { ErrorText, Field, Hint, Input, Label, Select, TextArea } from '../../ui/Field';
+import { Icon } from '../../ui/icons';
+import { IconButton } from '../../ui/IconButton';
+
+const Dialog = styled.dialog`
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid ${({ theme }) => theme.color.line};
+  border-radius: ${({ theme }) => theme.radius.lg};
+  background: ${({ theme }) => theme.color.panel};
+  color: ${({ theme }) => theme.color.ink};
+  box-shadow: ${({ theme }) => theme.shadow.dialog};
+
+  &::backdrop {
+    background: rgba(0, 0, 0, .62);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+`;
+
+const Head = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px 0;
+`;
+
+const Title = styled.h2`
+  margin: 0;
+  color: ${({ theme }) => theme.color.ink};
+  font-family: ${({ theme }) => theme.font.serif};
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+`;
+
+const Form = styled.form`
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+`;
+
+const Actions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+`;
+
+export interface NoteDialogProps {
+  deckId: number;
+  noteType: NoteType;
+  onClose: () => void;
+}
+
+export function NoteDialog({ deckId, noteType, onClose }: NoteDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const createNote = useSetAtom(createNoteAtom);
+  const fields = noteType.fields.filter((field) => field.kind !== 'media');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [tags, setTags] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    requestAnimationFrame(() => {
+      dialog.querySelector<HTMLElement>('input, textarea, select')?.focus();
+    });
+  }, []);
+
+  function update(key: string, value: string) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function control(field: NoteField) {
+    const id = `note-field-${field.key}`;
+    const value = values[field.key] ?? '';
+    const required = field.required ? true : undefined;
+
+    if (field.kind === 'textarea') {
+      return (
+        <TextArea
+          id={id}
+          rows={3}
+          value={value}
+          onChange={(event) => update(field.key, event.target.value)}
+          aria-required={required}
+        />
+      );
+    }
+
+    if (field.kind === 'select') {
+      return (
+        <Select
+          id={id}
+          value={value}
+          onChange={(event) => update(field.key, event.target.value)}
+          aria-required={required}
+        >
+          <option value="">—</option>
+          {(field.options ?? []).map((option) => (
+            <option key={option} value={option}>{option}</option>
+          ))}
+        </Select>
+      );
+    }
+
+    return (
+      <Input
+        id={id}
+        value={value}
+        onChange={(event) => update(field.key, event.target.value)}
+        aria-required={required}
+      />
+    );
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const missing = fields.find(
+      (field) => field.required && !(values[field.key] ?? '').trim(),
+    );
+    if (missing) {
+      setError(`Nhập ${missing.label}.`);
+      return;
+    }
+
+    const nextFields: NoteFields = {};
+    for (const field of fields) {
+      const value = (values[field.key] ?? '').trim();
+      if (value) nextFields[field.key] = value;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    try {
+      const result = await createNote({
+        deckId,
+        noteTypeId: noteType.id,
+        fields: nextFields,
+        tags: normalizeTags(tags),
+      });
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      ref={dialogRef}
+      onClose={onClose}
+      onCancel={onClose}
+      aria-labelledby="note-dialog-title"
+    >
+      <Head>
+        <Title id="note-dialog-title">Ghi chú mới</Title>
+        <IconButton label="Đóng" onClick={onClose}>
+          <Icon name="close" />
+        </IconButton>
+      </Head>
+      <Form onSubmit={handleSubmit}>
+        {fields.map((field) => (
+          <Field key={field.key}>
+            <Label htmlFor={`note-field-${field.key}`}>{field.label}</Label>
+            {control(field)}
+            {field.hint ? <Hint>{field.hint}</Hint> : null}
+          </Field>
+        ))}
+
+        <Field>
+          <Label htmlFor="note-field-tags">Tag</Label>
+          <Input
+            id="note-field-tags"
+            value={tags}
+            onChange={(event) => setTags(event.target.value)}
+            placeholder="n5, giao tiếp"
+          />
+          <Hint>Cách nhau bằng dấu phẩy.</Hint>
+        </Field>
+
+        {error ? <ErrorText role="alert">{error}</ErrorText> : null}
+
+        <Actions>
+          <Button variant="secondary" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Đang lưu…' : 'Thêm ghi chú'}
+          </Button>
+        </Actions>
+      </Form>
+    </Dialog>
+  );
+}

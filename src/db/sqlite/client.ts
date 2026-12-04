@@ -1,6 +1,6 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, CreateDeckInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput } from '../types';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -75,6 +75,10 @@ export class SqliteRepository implements Repository {
 
   async listNotes(deckId: number): Promise<Note[]> {
     return this.request<Note[]>({ type: 'listNotes', deckId });
+  }
+
+  async createNote(input: CreateNoteInput): Promise<Result<Note>> {
+    return this.write(() => this.request<Note>({ type: 'createNote', input }));
   }
 
   reset(): void {
