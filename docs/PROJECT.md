@@ -39,11 +39,11 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 |---|---|---|---|
 | Deck CRUD, nesting, live stats (DECK-1–5) | in progress | deck management slice done (T1–T4); quick-study/parent-study actions pending | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
 | Notes, tags, search, furigana, note types, media (NOTE-1–9) | done | notes slice done (T1–T6); next is the study loop | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
-| Flashcards, two directions, 4-grade review (STUDY-1–4) | planned | not started | `docs/prd/PRD.md` §2.3 |
+| Flashcard review, two directions, 4-grade review (STUDY-1–4) | in progress | spec written; T1 next | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.3 |
 | Cell typing and free typing (STUDY-5–13) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Cloze and dialogue response (STUDY-14–18) | planned | not started | `docs/prd/PRD.md` §2.3 |
-| Session progress, speech, review logging (STUDY-19–21) | planned | not started | `docs/prd/PRD.md` §2.3 |
-| FSRS scheduling (SRS-1–5) | planned | not started | `docs/prd/PRD.md` §2.4 |
+| Session progress, speech, review logging (STUDY-19–21) | in progress | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
+| FSRS scheduling (SRS-1–5) | in progress | spec written; T1 next | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
 | Local DB, backup, import/export (DATA-1–8) | planned | not started | `docs/prd/PRD.md` §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
@@ -72,7 +72,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Wire the flashcard study loop to `ts-fsrs`: render cards from note templates, two directions, 4-grade review and `review_logs` (STUDY-1–4, SRS-1–5).
-2. Then cell typing, free typing, cloze and dialogue modes (STUDY-5–18), followed by session progress, speech and review logging (STUDY-19–21).
+1. Implement `docs/tasks/study-flashcards.md` T1–T3 (STUDY-1–4, 19–21; SRS-1–5), then verify at the checkpoint.
+2. Then one spec + task file each for cell/free typing (STUDY-5–13), cloze (STUDY-14–17) and dialogue (STUDY-18), reusing the session and review log.
 3. Add deck quick-study actions (DECK-4) and parent-deck merged study (DECK-5) on top of the study slice.
-4. Then the remaining slices: local backup/import/export, PWA offline shell, media compression, stats, optional sync, Tauri and offline JMdict (DATA, PWA, MEDIA, STATS, SYNC, DESK, DICT).
+4. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time.
