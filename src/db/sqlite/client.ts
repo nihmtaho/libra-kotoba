@@ -1,6 +1,6 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, UpdateDeckInput, UpdateNoteInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -89,6 +89,14 @@ export class SqliteRepository implements Repository {
     });
   }
 
+  async putMedia(input: PutMediaInput): Promise<MediaRecord> {
+    return this.request<MediaRecord>({ type: 'putMedia', input }, [input.bytes]);
+  }
+
+  async getMedia(id: number): Promise<MediaRecord | null> {
+    return this.request<MediaRecord | null>({ type: 'getMedia', mediaId: id });
+  }
+
   reset(): void {
     this.worker?.terminate();
     this.fail(new Error('SQLite worker đã được khởi động lại.'));
@@ -103,7 +111,7 @@ export class SqliteRepository implements Repository {
     }
   }
 
-  private request<T>(payload: WorkerRequestPayload): Promise<T> {
+  private request<T>(payload: WorkerRequestPayload, transfer: Transferable[] = []): Promise<T> {
     const worker = this.ensureWorker();
     const id = this.nextRequestId++;
 
@@ -112,7 +120,7 @@ export class SqliteRepository implements Repository {
         resolve: (data) => resolve(data as T),
         reject,
       });
-      worker.postMessage({ ...payload, id } satisfies WorkerRequest);
+      worker.postMessage({ ...payload, id } satisfies WorkerRequest, transfer);
     });
   }
 

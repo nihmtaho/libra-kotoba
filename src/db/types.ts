@@ -98,6 +98,15 @@ export interface MediaRef {
   mediaId: number;
 }
 
+export interface MediaRecord {
+  id: number;
+  filename: string;
+  mime: string;
+  bytes: ArrayBuffer;
+}
+
+export type PutMediaInput = Omit<MediaRecord, 'id'>;
+
 export type FieldValue = string | MediaRef;
 
 export type NoteFields = Record<string, FieldValue>;

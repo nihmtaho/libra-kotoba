@@ -148,3 +148,8 @@ export function collectMediaIds(fields: NoteFields): number[] {
 
   return [...ids];
 }
+
+export function removedMediaIds(previous: NoteFields, next: NoteFields): number[] {
+  const kept = new Set(collectMediaIds(next));
+  return collectMediaIds(previous).filter((id) => !kept.has(id));
+}

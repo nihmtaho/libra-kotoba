@@ -11,6 +11,7 @@ import {
   noteStatus,
   parseFurigana,
   planCardSync,
+  removedMediaIds,
 } from './notes.ts';
 import type { Note, NoteType } from '../db/types.ts';
 
@@ -127,6 +128,21 @@ test('collectMediaIds keeps valid refs once and ignores text', () => {
     [3, 7],
   );
   assert.deepEqual(collectMediaIds({ expression: '準備' }), []);
+});
+
+test('removedMediaIds returns only refs dropped from the note', () => {
+  assert.deepEqual(
+    removedMediaIds(
+      { expression: '準備', audio: { mediaId: 3 }, image: { mediaId: 7 } },
+      { expression: '準備', audio: { mediaId: 3 } },
+    ),
+    [7],
+  );
+  assert.deepEqual(
+    removedMediaIds({ audio: { mediaId: 3 } }, { audio: { mediaId: 4 } }),
+    [3],
+  );
+  assert.deepEqual(removedMediaIds({ expression: '準備' }, { expression: '準備' }), []);
 });
 
 const filterNoteType: Pick<NoteType, 'fields'> = {

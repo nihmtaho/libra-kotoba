@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSetAtom } from 'jotai';
 import styled from 'styled-components';
+import { repository } from '../../db';
 import type { Note, NoteField, NoteFields, NoteType } from '../../db/types';
+import { validateNoteMediaSize } from '../../lib/media';
 import { normalizeTags } from '../../lib/notes';
 import { suggestReading } from '../../lib/reading';
 import { createNoteAtom, updateNoteAtom } from '../../state/notes';
@@ -10,6 +12,8 @@ import { Button } from '../../ui/Button';
 import { ErrorText, Field, Hint, Input, Label, Select, TextArea } from '../../ui/Field';
 import { Icon } from '../../ui/icons';
 import { IconButton } from '../../ui/IconButton';
+import { MediaField } from './MediaField';
+import type { MediaSelection } from './MediaField';
 
 const Dialog = styled.dialog`
   width: min(640px, calc(100vw - 32px));
@@ -78,17 +82,33 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
   const dialogRef = useRef<HTMLDialogElement>(null);
   const createNote = useSetAtom(createNoteAtom);
   const updateNote = useSetAtom(updateNoteAtom);
-  const fields = noteType.fields.filter((field) => field.kind !== 'media');
+  const fields = noteType.fields;
+  const textFields = fields.filter((field) => field.kind !== 'media');
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     if (note) {
-      for (const field of fields) {
+      for (const field of textFields) {
         const value = note.fields[field.key];
         if (typeof value === 'string') initial[field.key] = value;
       }
     }
     return initial;
   });
+  const [media, setMedia] = useState<Record<string, MediaSelection | null>>(() => {
+    const initial: Record<string, MediaSelection | null> = {};
+    if (note) {
+      for (const field of fields) {
+        if (field.kind !== 'media') continue;
+        const value = note.fields[field.key];
+        if (value !== undefined && typeof value !== 'string' && typeof value.mediaId === 'number') {
+          initial[field.key] = { type: 'existing', mediaId: value.mediaId };
+        }
+      }
+    }
+    return initial;
+  });
+  const primary = fields.find((field) => field.role === 'primary');
+  const expression = primary ? (values[primary.key] ?? '') : '';
   const [tags, setTags] = useState(note ? note.tags.join(', ') : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +218,7 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const missing = fields.find(
+    const missing = textFields.find(
       (field) => field.required && !(values[field.key] ?? '').trim(),
     );
     if (missing) {
@@ -206,17 +226,55 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
       return;
     }
 
-    const nextFields: NoteFields = note ? { ...note.fields } : {};
-    for (const field of fields) {
-      const value = (values[field.key] ?? '').trim();
-      if (value) nextFields[field.key] = value;
-      else delete nextFields[field.key];
-    }
-
     setSaving(true);
     setError(null);
 
     try {
+      const nextFields: NoteFields = note ? { ...note.fields } : {};
+      for (const field of textFields) {
+        const value = (values[field.key] ?? '').trim();
+        if (value) nextFields[field.key] = value;
+        else delete nextFields[field.key];
+      }
+
+      const sizes: number[] = [];
+      for (const field of fields) {
+        if (field.kind !== 'media') continue;
+        const selection = media[field.key];
+        if (!selection) {
+          delete nextFields[field.key];
+          continue;
+        }
+        if (selection.type === 'new') {
+          sizes.push(selection.file.size);
+          continue;
+        }
+        const record = await repository.getMedia(selection.mediaId).catch(() => null);
+        if (record) sizes.push(record.bytes.byteLength);
+      }
+      const sizeError = validateNoteMediaSize(sizes);
+      if (sizeError) {
+        setError(sizeError);
+        return;
+      }
+
+      for (const field of fields) {
+        if (field.kind !== 'media') continue;
+        const selection = media[field.key];
+        if (!selection) continue;
+        if (selection.type === 'existing') {
+          nextFields[field.key] = { mediaId: selection.mediaId };
+          continue;
+        }
+        const bytes = await selection.file.arrayBuffer();
+        const record = await repository.putMedia({
+          filename: selection.file.name,
+          mime: selection.file.type,
+          bytes,
+        });
+        nextFields[field.key] = { mediaId: record.id };
+      }
+
       const result = note
         ? await updateNote(note.id, { fields: nextFields, tags: normalizeTags(tags) })
         : await createNote({
@@ -230,6 +288,8 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
         return;
       }
       onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Không lưu được media.');
     } finally {
       setSaving(false);
     }
@@ -251,8 +311,24 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
       <Form onSubmit={handleSubmit}>
         {fields.map((field) => (
           <Field key={field.key}>
-            <Label htmlFor={`note-field-${field.key}`}>{field.label}</Label>
-            {control(field)}
+            <Label
+              htmlFor={field.kind === 'media'
+                ? `note-field-${field.key}-file`
+                : `note-field-${field.key}`}
+            >
+              {field.label}
+            </Label>
+            {field.kind === 'media' ? (
+              <MediaField
+                id={`note-field-${field.key}-file`}
+                field={field}
+                expression={expression}
+                selection={media[field.key] ?? null}
+                onChange={(selection) => {
+                  setMedia((current) => ({ ...current, [field.key]: selection }));
+                }}
+              />
+            ) : control(field)}
             {field.hint ? <Hint>{field.hint}</Hint> : null}
           </Field>
         ))}

@@ -4,9 +4,9 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
-import { applicableTemplates, autoCloze, mergeFields, normalizeTags, noteStatus, planCardSync } from '../../lib/notes';
+import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -156,14 +156,9 @@ function deleteDeck(db: Database, deckId: number, strategy: DeleteDeckStrategy):
 
   db.exec('BEGIN');
   try {
-    if (strategy === 'promote') {
-      db.exec({
-        sql: 'UPDATE decks SET parent_id = ? WHERE parent_id = ?',
-        bind: [existing.parent_id, deckId],
-      });
-      db.exec({ sql: 'DELETE FROM decks WHERE id = ?', bind: [deckId] });
-    } else {
-      const rows = db.selectObjects(
+    const removedDeckIds = strategy === 'promote'
+      ? [deckId]
+      : db.selectObjects(
         `WITH RECURSIVE subtree(id) AS (
            SELECT id FROM decks WHERE id = ?
            UNION ALL
@@ -171,16 +166,32 @@ function deleteDeck(db: Database, deckId: number, strategy: DeleteDeckStrategy):
          )
          SELECT id FROM subtree`,
         [deckId],
-      );
-      const ids = rows.map((row) => Number(row.id));
-      const placeholders = ids.map(() => '?').join(', ');
+      ).map((row) => Number(row.id));
+    const placeholders = removedDeckIds.map(() => '?').join(', ');
 
+    const noteRows = db.selectObjects(
+      `SELECT fields_json FROM notes WHERE deck_id IN (${placeholders})`,
+      removedDeckIds,
+    );
+    for (const row of noteRows) {
+      for (const mediaId of collectMediaIds(parseNoteFields(row.fields_json))) {
+        db.exec({ sql: 'DELETE FROM media WHERE id = ?', bind: [mediaId] });
+      }
+    }
+
+    if (strategy === 'promote') {
+      db.exec({
+        sql: 'UPDATE decks SET parent_id = ? WHERE parent_id = ?',
+        bind: [existing.parent_id, deckId],
+      });
+      db.exec({ sql: 'DELETE FROM decks WHERE id = ?', bind: [deckId] });
+    } else {
       // Clear the self-FK before deleting so no child points at a deleted row.
       db.exec({
         sql: `UPDATE decks SET parent_id = NULL WHERE id IN (${placeholders})`,
-        bind: ids,
+        bind: removedDeckIds,
       });
-      db.exec({ sql: `DELETE FROM decks WHERE id IN (${placeholders})`, bind: ids });
+      db.exec({ sql: `DELETE FROM decks WHERE id IN (${placeholders})`, bind: removedDeckIds });
     }
     db.exec('COMMIT');
   } catch (error) {
@@ -417,11 +428,10 @@ function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note 
   if (!typeRow) throw new Error('Không tìm thấy kiểu ghi chú.');
   const definitions = parseNoteFieldList(typeRow.fields_json);
   const incoming = normalizeFields(input.fields);
-  const fields = mergeFields(parseNoteFields(row.fields_json), incoming);
+  const previous = parseNoteFields(row.fields_json);
+  const fields = mergeFields(previous, incoming);
   for (const definition of definitions) {
-    if (definition.kind !== 'media' && !(definition.key in incoming)) {
-      delete fields[definition.key];
-    }
+    if (!(definition.key in incoming)) delete fields[definition.key];
   }
   for (const [key, value] of Object.entries(fields)) {
     if (typeof value === 'string' && value.trim() === '') delete fields[key];
@@ -462,6 +472,9 @@ function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note 
         bind: [noteId, templateIdx, now],
       });
     }
+    for (const mediaId of removedMediaIds(previous, fields)) {
+      db.exec({ sql: 'DELETE FROM media WHERE id = ?', bind: [mediaId] });
+    }
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -481,10 +494,14 @@ function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note 
 }
 
 function deleteNote(db: Database, noteId: number): void {
-  const existing = db.selectObject('SELECT id FROM notes WHERE id = ?', [noteId]);
+  const existing = db.selectObject('SELECT fields_json FROM notes WHERE id = ?', [noteId]);
   if (!existing) throw new Error('Không tìm thấy ghi chú.');
+  const mediaIds = collectMediaIds(parseNoteFields(existing.fields_json));
   db.exec('BEGIN');
   try {
+    for (const mediaId of mediaIds) {
+      db.exec({ sql: 'DELETE FROM media WHERE id = ?', bind: [mediaId] });
+    }
     db.exec({ sql: 'DELETE FROM cards WHERE note_id = ?', bind: [noteId] });
     db.exec({ sql: 'DELETE FROM notes WHERE id = ?', bind: [noteId] });
     db.exec('COMMIT');
@@ -494,6 +511,38 @@ function deleteNote(db: Database, noteId: number): void {
   }
 }
 
+function putMedia(db: Database, input: PutMediaInput): MediaRecord {
+  db.exec({
+    sql: 'INSERT INTO media (filename, mime, data) VALUES (?, ?, ?)',
+    bind: [input.filename, input.mime, new Uint8Array(input.bytes)],
+  });
+  return {
+    id: Number(db.selectValue('SELECT last_insert_rowid()')),
+    filename: input.filename,
+    mime: input.mime,
+    bytes: input.bytes,
+  };
+}
+
+function getMedia(db: Database, mediaId: number): MediaRecord | null {
+  const row = db.selectObject(
+    'SELECT id, filename, mime, data FROM media WHERE id = ?',
+    [mediaId],
+  );
+  if (!row) return null;
+  if (!(row.data instanceof Uint8Array)) throw new Error('Dữ liệu media không hợp lệ.');
+  const bytes = row.data.buffer.slice(
+    row.data.byteOffset,
+    row.data.byteOffset + row.data.byteLength,
+  ) as ArrayBuffer;
+  return {
+    id: Number(row.id),
+    filename: String(row.filename ?? ''),
+    mime: String(row.mime ?? ''),
+    bytes,
+  };
+}
+
 function serializeError(error: unknown): AppError {
   return {
     code: 'DB_UNAVAILABLE',
@@ -501,8 +550,8 @@ function serializeError(error: unknown): AppError {
   };
 }
 
-function respond(response: WorkerResponse): void {
-  self.postMessage(response);
+function respond(response: WorkerResponse, transfer: Transferable[] = []): void {
+  self.postMessage(response, transfer);
 }
 
 async function handle(request: WorkerRequest): Promise<void> {
@@ -547,6 +596,16 @@ async function handle(request: WorkerRequest): Promise<void> {
         deleteNote(db, request.noteId);
         respond({ id: request.id, ok: true, data: null });
         break;
+      case 'putMedia': {
+        const record = putMedia(db, request.input);
+        respond({ id: request.id, ok: true, data: record }, [record.bytes]);
+        break;
+      }
+      case 'getMedia': {
+        const record = getMedia(db, request.mediaId);
+        respond({ id: request.id, ok: true, data: record }, record ? [record.bytes] : []);
+        break;
+      }
       case 'libraryTotals':
         respond({ id: request.id, ok: true, data: libraryTotals(db) });
         break;

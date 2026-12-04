@@ -1,12 +1,14 @@
 import type { Repository } from './repository';
 import { aggregateStats, DECK_HAS_NOTES_MESSAGE } from './types';
-import type { DeckWithStats, Note, UpdateNoteInput } from './types';
-import { mergeFields } from '../lib/notes';
+import type { DeckWithStats, MediaRecord, Note, UpdateNoteInput } from './types';
+import { collectMediaIds, mergeFields, removedMediaIds } from '../lib/notes';
 
 let decks: DeckWithStats[] = [];
 let notes: Note[] = [];
+let media = new Map<number, MediaRecord>();
 let nextId = 1;
 let nextNoteId = 1;
+let nextMediaId = 1;
 
 function clone(deck: DeckWithStats): DeckWithStats {
   return { ...deck, stats: { ...deck.stats } };
@@ -106,8 +108,14 @@ export const memoryRepository: Repository = {
       return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy bộ thẻ.' } };
     }
 
+    const removed = strategy === 'cascade' ? subtreeOf(id) : new Set([id]);
+    for (const note of notes) {
+      if (!removed.has(note.deckId)) continue;
+      for (const mediaId of collectMediaIds(note.fields)) media.delete(mediaId);
+    }
+    notes = notes.filter((note) => !removed.has(note.deckId));
+
     if (strategy === 'cascade') {
-      const removed = subtreeOf(id);
       decks = decks.filter((deck) => !removed.has(deck.id));
       return { ok: true, value: undefined };
     }
@@ -151,9 +159,11 @@ export const memoryRepository: Repository = {
     if (!current) {
       return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy ghi chú.' } };
     }
+    const fields = mergeFields(current.fields, input.fields);
+    for (const mediaId of removedMediaIds(current.fields, fields)) media.delete(mediaId);
     const updated: Note = {
       ...current,
-      fields: mergeFields(current.fields, input.fields),
+      fields,
       tags: [...input.tags],
       updatedAt: Date.now(),
     };
@@ -164,10 +174,28 @@ export const memoryRepository: Repository = {
     };
   },
   async deleteNote(id) {
-    if (!notes.some((note) => note.id === id)) {
+    const current = notes.find((note) => note.id === id);
+    if (!current) {
       return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy ghi chú.' } };
     }
+    for (const mediaId of collectMediaIds(current.fields)) media.delete(mediaId);
     notes = notes.filter((note) => note.id !== id);
     return { ok: true, value: undefined };
+  },
+
+  async putMedia(input) {
+    const record: MediaRecord = {
+      id: nextMediaId++,
+      filename: input.filename,
+      mime: input.mime,
+      bytes: input.bytes.slice(0),
+    };
+    media.set(record.id, record);
+    return { ...record, bytes: record.bytes.slice(0) };
+  },
+
+  async getMedia(id) {
+    const record = media.get(id);
+    return record ? { ...record, bytes: record.bytes.slice(0) } : null;
   },
 };
