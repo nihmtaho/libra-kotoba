@@ -41,7 +41,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
-| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | deck management slice done (T1–T4); quick-study/parent-study actions pending | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
+| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | quick-study/parent-study spec written; T1 next | [spec](specs/study-deck-actions.md) · [tasks](tasks/study-deck-actions.md) · [PRD](prd/PRD.md) §2.1 |
 | Notes, tags, search, furigana, note types, media (NOTE-1–9) | done | notes slice done (T1–T6); next is the study loop | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
 | Flashcard review, two directions, 4-grade review (STUDY-1–4) | done | flashcard slice done (T1–T3); typing next | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.3 |
 | Cell typing and free typing (STUDY-5–13) | done | typing slice done (T1–T3); cloze next | [spec](specs/study-typing.md) · [tasks](tasks/study-typing.md) · [PRD](prd/PRD.md) §2.3 |
@@ -75,8 +75,11 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 - UI copy is Vietnamese; study content is Japanese and English (PRD header). The audience is Vietnamese speakers learning those languages.
 - The `docs/kotoba_deck` mockup is a visual and interaction reference only; the app is not built from its hand-written JS/CSS. Its `localStorage` and fake scheduler contradict DATA-1 and SRS-1.
 - Git: `main` is release-stable, `develop` is the integration base; `feature/**` branches from `develop` and rebases before merge; only `develop` and `hotfix/**` reach `main`; hotfixes back-merge to `develop` (see `docs/GIT.md`).
+- Import `.apkg` supports full Anki note types (fields, templates and card generation), not just basic fields. Decided 2026-12-05 for DATA-5.
+- Sync primary path is a backup file on iCloud Drive / Google Drive (SYNC-4); the self-hosted Go server (SYNC-1) is optional and deferred until requested. Decided 2026-12-05.
+- Media caps and user pronunciation recording are deferred; the temporary 60 s / 8 MB / 20 MB note limits stay until MEDIA-1/2 and the recording decision land.
 
 ## Next
 
-1. Write the spec + task file for DECK-4/5 (quick-study actions + parent-deck merged study), then implement it.
-2. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time. DATA import and SYNC need the PRD §6 decisions first.
+1. Implement `docs/tasks/study-deck-actions.md` T1–T3 (DECK-4/5).
+2. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time. `.apkg` uses full Anki note types and sync is file-based (decided 2026-12-05); media caps and pronunciation recording are deferred.
