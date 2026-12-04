@@ -59,6 +59,69 @@ const Row = styled.div`
   gap: 10px;
 `;
 
+const SpeechError = styled.p`
+  margin: 0;
+  color: ${({ theme }) => theme.color.shu};
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 14px;
+`;
+
+interface SpeechAlternative {
+  transcript: string;
+}
+
+interface SpeechResult {
+  isFinal: boolean;
+  [index: number]: SpeechAlternative;
+}
+
+interface SpeechResultList {
+  length: number;
+  [index: number]: SpeechResult;
+}
+
+interface SpeechResultEvent {
+  resultIndex: number;
+  results: SpeechResultList;
+}
+
+interface SpeechErrorEvent {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: ((event: SpeechErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+// SpeechRecognition is not in every DOM lib; webkitSpeechRecognition is only in WebKit.
+function recognitionCtor(): SpeechRecognitionCtor | null {
+  const scope = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+}
+
+function speechErrorMessage(error: string): string {
+  if (error === 'not-allowed' || error === 'service-not-allowed') {
+    return 'Không có quyền dùng micro. Bạn vẫn có thể gõ câu trả lời.';
+  }
+  if (error === 'no-speech') {
+    return 'Không nghe thấy giọng nói. Thử lại hoặc gõ câu trả lời.';
+  }
+  return 'Không nhận được giọng nói. Bạn vẫn có thể gõ câu trả lời.';
+}
+
 function text(card: StudyCard, key: string): string {
   const value = card.fields[key];
   return typeof value === 'string' ? value : '';
@@ -78,16 +141,61 @@ export function DialoguePrompt({ card, onGrade }: DialoguePromptProps) {
   const [value, setValue] = useState('');
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recognition = useRef<SpeechRecognitionLike | null>(null);
   const startedAt = useRef(0);
   const submitted = useRef(false);
+  const [speechSupported] = useState(() => recognitionCtor() !== null);
 
   useEffect(() => {
     startedAt.current = Date.now();
     inputRef.current?.focus();
+    return () => recognition.current?.abort();
   }, []);
 
   if (!parts) return null;
+
+  function reveal() {
+    recognition.current?.abort();
+    setListening(false);
+    setRevealed(true);
+  }
+
+  function listen() {
+    const Ctor = recognitionCtor();
+    if (!Ctor) return;
+    recognition.current?.abort();
+    setSpeechError(null);
+    setListening(true);
+
+    const rec = new Ctor();
+    rec.lang = card.language === 'ja' ? 'ja-JP' : 'en-US';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.onresult = (event) => {
+      let finalText = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) finalText += result[0]?.transcript ?? '';
+      }
+      const trimmed = finalText.trim();
+      if (trimmed) setValue((current) => (current.trim() ? `${current.trim()} ${trimmed}` : trimmed));
+    };
+    rec.onerror = (event) => {
+      setSpeechError(speechErrorMessage(event.error));
+      setListening(false);
+    };
+    rec.onend = () => setListening(false);
+    recognition.current = rec;
+    try {
+      rec.start();
+    } catch {
+      setSpeechError('Không bật được micro. Bạn vẫn có thể gõ câu trả lời.');
+      setListening(false);
+    }
+  }
 
   async function submit(rating: Grade) {
     if (submitted.current) return;
@@ -122,11 +230,27 @@ export function DialoguePrompt({ card, onGrade }: DialoguePromptProps) {
         onChange={(event) => setValue(event.target.value)}
       />
 
+      {speechSupported ? (
+        <Row>
+          <Button
+            variant="secondary"
+            disabled={revealed || busy || listening}
+            onClick={listen}
+          >
+            {listening ? 'Đang nghe…' : 'Nói'}
+          </Button>
+        </Row>
+      ) : null}
+
+      {speechError ? <SpeechError role="alert">{speechError}</SpeechError> : null}
+
       {revealed ? (
         <Answer aria-label="Lượt cuối">{parts.answer}</Answer>
       ) : (
         <Row>
-          <Button onClick={() => setRevealed(true)}>Hiện lượt cuối</Button>
+          <Button disabled={value.trim() === '' || busy} onClick={reveal}>
+            Hiện lượt cuối
+          </Button>
         </Row>
       )}
 

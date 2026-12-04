@@ -394,8 +394,13 @@ test('study: dialogue', async ({ page }) => {
   await expect(page.getByText('B: Good morning! How are you?', { exact: true })).toBeVisible();
   await expect(page.getByText("A: I'm fine, thanks.", { exact: true })).toHaveCount(0);
 
+  const reveal = page.getByRole('button', { name: 'Hiện lượt cuối' });
+  await expect(reveal).toBeDisabled();
+  await page.getByLabel('Câu trả lời của bạn').fill('   ');
+  await expect(reveal).toBeDisabled();
   await page.getByLabel('Câu trả lời của bạn').fill("I'm fine, thanks.");
-  await page.getByRole('button', { name: 'Hiện lượt cuối' }).click();
+  await expect(reveal).toBeEnabled();
+  await reveal.click();
 
   await expect(page.getByText("A: I'm fine, thanks.", { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Đúng', exact: true }).click();
