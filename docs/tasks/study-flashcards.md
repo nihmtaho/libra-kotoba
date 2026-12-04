@@ -5,12 +5,12 @@ spec: ../specs/study-flashcards.md
 ---
 # Flashcard review và FSRS
 
-Stopped at: planned; T1 next. Spec and ADR 0002 written; no study code yet.
+Stopped at: T1 done; T2 next. FSRS core, migration 3 and the review write path are committed; no study UI yet.
 
 ## Checkpoint — after T1
 `npm run verify`, `npm run build` và `bash scripts/check-srs-schema.sh` xanh. Card mới/đến hạn được trả đúng, `reviewCard` cập nhật card + ghi `review_logs` trong một transaction; migration 3 chạy một lần trên DB version 2.
 
-- [ ] **T1 — SRS core + migration 3 + write path**
+- [x] **T1 — SRS core + migration 3 + write path**
       Done means: `npm run verify` pass (unit test `src/lib/srs.ts`); `bash scripts/check-srs-schema.sh` pass; `npm run build` pass; card chưa ôn map đúng sang `ts-fsrs`, 4 khoảng Again<Hard<Good<Easy tăng dần với mốc thời gian cố định; `reviewCard` lưu `due/stability/difficulty/elapsed_days/scheduled_days/reps/lapses/state/last_review` và một row `review_logs`; lỗi DB rollback không để log mồ côi.
       Touches: `package.json`, `package-lock.json`, `src/db/srs.sql`, `src/db/migrations.ts`, `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/lib/srs.ts`, `src/lib/srs.test.ts`, `scripts/check-srs-schema.sh`
       Reads: `docs/adr/0002-study-scheduler.md`, `src/db/schema.sql`, `src/db/notes.sql`
