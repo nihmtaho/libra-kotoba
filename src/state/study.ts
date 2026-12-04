@@ -1,0 +1,71 @@
+import { atom } from 'jotai';
+import { Rating } from 'ts-fsrs';
+import { repository } from '../db';
+import type { StudyCard } from '../db/types';
+import type { Grade } from '../lib/srs';
+import { dbVersionAtom } from './decks';
+import { currentDeckIdAtom } from './ui';
+
+export type StudyDirection = 'forward' | 'reverse';
+export type StudyPhase = 'ask' | 'show';
+
+export const sessionSeedAtom = atom(0);
+
+// Deliberately no dbVersionAtom dependency: bumping it after each grade would
+// refetch and reorder the queue mid-session.
+export const sessionAtom = atom(async (get): Promise<StudyCard[]> => {
+  get(sessionSeedAtom);
+  const deckId = get(currentDeckIdAtom);
+  if (deckId === null) return [];
+  return repository.listStudyCards(deckId, Date.now());
+});
+
+export const sessionIndexAtom = atom(0);
+export const sessionPhaseAtom = atom<StudyPhase>('ask');
+export const sessionDirectionAtom = atom<StudyDirection>('forward');
+export const sessionResultsAtom = atom({ correct: 0, again: 0 });
+export const sessionReviewNowAtom = atom(0);
+
+export const startSessionAtom = atom(null, (_get, set) => {
+  set(sessionSeedAtom, (seed) => seed + 1);
+  set(sessionIndexAtom, 0);
+  set(sessionPhaseAtom, 'ask');
+  set(sessionDirectionAtom, 'forward');
+  set(sessionResultsAtom, { correct: 0, again: 0 });
+  set(sessionReviewNowAtom, 0);
+});
+
+export const toggleDirectionAtom = atom(null, (_get, set) => {
+  set(sessionDirectionAtom, (direction) => (
+    direction === 'forward' ? 'reverse' : 'forward'
+  ));
+  set(sessionPhaseAtom, 'ask');
+});
+
+export interface GradeInput {
+  cardId: number;
+  rating: Grade;
+  elapsedMs: number;
+}
+
+export const gradeCardAtom = atom(null, async (_get, set, input: GradeInput) => {
+  const result = await repository.reviewCard({
+    cardId: input.cardId,
+    rating: input.rating,
+    mode: 'flash',
+    now: Date.now(),
+    elapsedMs: input.elapsedMs,
+  });
+  if (result.ok) {
+    set(dbVersionAtom, (version) => version + 1);
+    set(sessionIndexAtom, (index) => index + 1);
+    set(sessionPhaseAtom, 'ask');
+    set(sessionResultsAtom, (results) => ({
+      correct: results.correct + (
+        input.rating === Rating.Good || input.rating === Rating.Easy ? 1 : 0
+      ),
+      again: results.again + (input.rating === Rating.Again ? 1 : 0),
+    }));
+  }
+  return result;
+});

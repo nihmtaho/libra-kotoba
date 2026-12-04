@@ -103,6 +103,34 @@ export function applicableTemplates(
   ));
 }
 
+export type TemplateSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'field'; key: string; value: string }
+  | { kind: 'media'; key: string; mediaId: number };
+
+const TEMPLATE_FIELD = /\{\{([A-Za-z0-9_-]+)\}\}/g;
+
+export function renderTemplate(template: string, fields: NoteFields): TemplateSegment[] {
+  const segments: TemplateSegment[] = [];
+  let last = 0;
+
+  for (const match of template.matchAll(TEMPLATE_FIELD)) {
+    const index = match.index ?? 0;
+    if (index > last) segments.push({ kind: 'text', text: template.slice(last, index) });
+    const key = match[1];
+    const value = fields[key];
+    if (typeof value === 'string') {
+      if (value !== '') segments.push({ kind: 'field', key, value });
+    } else if (typeof value?.mediaId === 'number') {
+      segments.push({ kind: 'media', key, mediaId: value.mediaId });
+    }
+    last = index + match[0].length;
+  }
+
+  if (last < template.length) segments.push({ kind: 'text', text: template.slice(last) });
+  return segments;
+}
+
 export interface ExistingCard {
   templateIdx: number;
   reps: number;

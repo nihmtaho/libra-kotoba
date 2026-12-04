@@ -1,0 +1,106 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+function deckCard(page: Page, name: string) {
+  return page.getByRole('article').filter({
+    has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
+  });
+}
+
+async function createDeck(page: Page, name: string, language: 'ja' | 'en' = 'ja') {
+  await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên bộ thẻ').fill(name);
+  if (language === 'en') {
+    await dialog.getByLabel('Ngôn ngữ').selectOption({ label: 'Tiếng Anh' });
+  }
+  await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(deckCard(page, name)).toBeVisible();
+}
+
+async function openNotes(page: Page, deck: string) {
+  await page.getByRole('button', { name: `Mở ghi chú: ${deck}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Ghi chú/ })).toBeVisible();
+}
+
+async function addNote(
+  page: Page,
+  input: { expression: string; reading: string; meaning: string; example?: string },
+) {
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Ghi chú mới' })).toBeVisible();
+  await dialog.getByLabel('Biểu thức', { exact: true }).fill(input.expression);
+  await dialog.getByLabel('Cách đọc', { exact: true }).fill(input.reading);
+  await dialog.getByLabel('Nghĩa (VI)', { exact: true }).fill(input.meaning);
+  if (input.example) {
+    await dialog.getByLabel('Ví dụ (JP)', { exact: true }).fill(input.example);
+  }
+  await dialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function goFlash(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Flashcard', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
+}
+
+async function goDecks(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Bộ thẻ', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+}
+
+test('study: review flashcard', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  const stamp = Date.now().toString(36);
+  const deck = `Flashcard ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+  const example = '旅行の準備をします。';
+
+  await page.goto('/');
+  await createDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example });
+
+  await goFlash(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText(expression);
+
+  await page.keyboard.press('Space');
+  await expect(page.getByText(meaning)).toBeVisible();
+  await expect(page.getByText(example)).toBeVisible();
+
+  for (const label of ['Lại', 'Khó', 'Được', 'Dễ']) {
+    const button = page.getByRole('button', { name: new RegExp(`^${label} `) });
+    await expect(button).toBeVisible();
+    await expect(button).toContainText(/(phút|giờ|ngày|tháng)/);
+  }
+
+  await page.getByRole('button', { name: 'Đổi chiều' }).click();
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText(meaning);
+
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: /^Được / }).click();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
+
+  await page.reload();
+  await goFlash(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await expect(page.getByText('1 / 2')).toBeVisible();
+
+  expect(consoleErrors).toEqual([]);
+});

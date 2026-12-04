@@ -12,6 +12,7 @@ import {
   parseFurigana,
   planCardSync,
   removedMediaIds,
+  renderTemplate,
 } from './notes.ts';
 import type { Note, NoteType } from '../db/types.ts';
 
@@ -66,6 +67,35 @@ test('parseFurigana turns Anki syntax into ruby segments', () => {
   ]);
   assert.deepEqual(parseFurigana('準備['), [{ text: '準備[' }]);
   assert.deepEqual(parseFurigana(''), []);
+});
+
+test('renderTemplate splits text, field and media tokens and drops missing fields', () => {
+  const fields = {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    audio: { mediaId: 7 },
+  };
+
+  assert.deepEqual(
+    renderTemplate('{{expression}}\n{{reading}}\n{{meaning}}\n{{example}}', fields),
+    [
+      { kind: 'field', key: 'expression', value: '準備' },
+      { kind: 'text', text: '\n' },
+      { kind: 'field', key: 'reading', value: 'じゅんび' },
+      { kind: 'text', text: '\n' },
+      { kind: 'field', key: 'meaning', value: 'Chuẩn bị' },
+      { kind: 'text', text: '\n' },
+    ],
+  );
+  assert.deepEqual(
+    renderTemplate('{{audio}} {{missing}}', fields),
+    [
+      { kind: 'media', key: 'audio', mediaId: 7 },
+      { kind: 'text', text: ' ' },
+    ],
+  );
+  assert.deepEqual(renderTemplate('{{expression}}', {}), []);
 });
 
 test('applicableTemplates requires every field and counts media refs', () => {
