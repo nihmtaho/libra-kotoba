@@ -5,7 +5,9 @@ spec: ../specs/study-dialogue.md
 ---
 # Hội thoại — phản hồi lượt cuối
 
-Stopped at: T1 done; T2 next. Pure dialogue parsing committed; no UI/nav yet.
+Stopped at: all tasks done (T1–T3). Dialogue slice complete; all four study modes now exist. Next feature is DECK-4/5.
+
+Verified 2026-12-04: `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (21 tests: 5 deck + 6 notes + 10 study) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Parse đoạn hội thoại, tách context/lượt cuối, chuẩn hoá khoảng trắng có unit test; chưa có UI/nav.
@@ -21,7 +23,7 @@ Stopped at: T1 done; T2 next. Pure dialogue parsing committed; no UI/nav yet.
       Touches: `src/state/ui.ts`, `src/state/study.ts`, `src/ui/navItems.ts`, `src/ui/icons.tsx`, `src/features/study/DialogueView.tsx`, `src/features/study/DialoguePrompt.tsx`, `src/App.tsx`, `e2e/study.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Nói và chặn chấm sớm**
+- [x] **T3 — Nói và chặn chấm sớm**
       Done means: `npm run test:e2e -- --grep "study: dialogue"` pass; `npm run verify` pass; nút `Đúng`/`Cần ôn` chỉ hiện sau khi bấm `Hiện lượt cuối`; nút `Nói` chỉ hiện khi trình duyệt hỗ trợ, lỗi quyền hiện inline và vẫn gõ được; Enter/không có nội dung không chấm; regression notes/decks/study xanh.
       Touches: `src/features/study/DialoguePrompt.tsx`, `src/features/study/DialogueView.tsx`, `e2e/study.spec.ts`
       Depends on: T2
