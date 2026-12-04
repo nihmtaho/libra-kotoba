@@ -366,34 +366,44 @@ function listStudyCards(
     FROM cards c
     JOIN notes n ON n.id = c.note_id
     JOIN note_types nt ON nt.id = n.note_type_id`;
+  // UNION (not ALL) so a parent_id cycle terminates instead of looping.
+  const subtree = `WITH RECURSIVE subtree(deck_id) AS (
+      SELECT id FROM decks WHERE id = ?
+      UNION
+      SELECT d.id FROM decks d JOIN subtree s ON d.parent_id = s.deck_id
+    )`;
+  const scopedSelect = `${subtree}
+    ${select}`;
 
   if (templateSuffix === undefined) {
     const reviewsToday = Number(db.selectValue(
-      `SELECT COUNT(*) FROM review_logs rl
+      `${subtree}
+       SELECT COUNT(*) FROM review_logs rl
        JOIN cards c ON c.id = rl.card_id
        JOIN notes n ON n.id = c.note_id
-       WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
+       WHERE n.deck_id IN (SELECT deck_id FROM subtree) AND rl.reviewed_at >= ?`,
       [deckId, dayStart],
     ) ?? 0);
     // shortcut: a new card reviewed twice today has reps > 1, so it stops counting as new.
     const newToday = Number(db.selectValue(
-      `SELECT COUNT(*) FROM cards c
+      `${subtree}
+       SELECT COUNT(*) FROM cards c
        JOIN notes n ON n.id = c.note_id
-       WHERE n.deck_id = ? AND c.reps = 1 AND c.last_review >= ?`,
+       WHERE n.deck_id IN (SELECT deck_id FROM subtree) AND c.reps = 1 AND c.last_review >= ?`,
       [deckId, dayStart],
     ) ?? 0);
     const dueLimit = Math.max(0, config.reviewsPerDay - reviewsToday);
     const newLimit = Math.max(0, config.newPerDay - newToday);
     const dueRows = dueLimit === 0 ? [] : db.selectObjects(
-      `${select}
-       WHERE n.deck_id = ? AND c.state != 0 AND c.due <= ?
+      `${scopedSelect}
+       WHERE n.deck_id IN (SELECT deck_id FROM subtree) AND c.state != 0 AND c.due <= ?
        ORDER BY c.due ASC, c.id ASC
        LIMIT ?`,
       [deckId, now, dueLimit],
     );
     const newRows = newLimit === 0 ? [] : db.selectObjects(
-      `${select}
-       WHERE n.deck_id = ? AND c.state = 0
+      `${scopedSelect}
+       WHERE n.deck_id IN (SELECT deck_id FROM subtree) AND c.state = 0
        ORDER BY c.id ASC
        LIMIT ?`,
       [deckId, newLimit],
@@ -414,8 +424,8 @@ function listStudyCards(
   }
 
   const rows = db.selectObjects(
-    `${select}
-     WHERE n.deck_id = ?
+    `${scopedSelect}
+     WHERE n.deck_id IN (SELECT deck_id FROM subtree)
      ORDER BY c.due ASC, c.id ASC`,
     [deckId],
   );
@@ -426,10 +436,11 @@ function listStudyCards(
   }
   const eligibleIds = new Set(eligible.map(({ row }) => Number(row.id)));
   const reviewRows = db.selectObjects(
-    `SELECT rl.card_id FROM review_logs rl
+    `${subtree}
+     SELECT rl.card_id FROM review_logs rl
      JOIN cards c ON c.id = rl.card_id
      JOIN notes n ON n.id = c.note_id
-     WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
+     WHERE n.deck_id IN (SELECT deck_id FROM subtree) AND rl.reviewed_at >= ?`,
     [deckId, dayStart],
   );
   // Only reviews of eligible cards consume the daily limits.

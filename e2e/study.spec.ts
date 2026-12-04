@@ -12,12 +12,16 @@ async function createDeck(
   name: string,
   language: 'ja' | 'en' = 'ja',
   newPerDay?: number,
+  parent?: string,
 ) {
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
   if (language === 'en') {
     await dialog.getByLabel('Ngôn ngữ').selectOption({ label: 'Tiếng Anh' });
+  }
+  if (parent) {
+    await dialog.getByRole('combobox', { name: 'Bộ thẻ cha' }).selectOption({ label: parent });
   }
   if (newPerDay !== undefined) {
     await dialog.getByLabel('Thẻ mới mỗi ngày').fill(String(newPerDay));
@@ -158,6 +162,46 @@ test('study: review flashcard', async ({ page }) => {
   await expect(page.getByText('1 / 2')).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
+});
+
+test('study: parent deck merges children', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const parent = `Cha ${stamp}`;
+  const child = `Con ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, parent);
+  await createDeck(page, child, 'ja', undefined, parent);
+
+  await openNotes(page, parent);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '旅行の準備をします。',
+  });
+  await goDecks(page);
+  await openNotes(page, child);
+  await addNote(page, {
+    expression: '会議',
+    reading: 'かいぎ',
+    meaning: 'Cuộc họp',
+    example: '会議は三時からです。',
+  });
+
+  await goFlash(page);
+  await page.getByLabel('Chọn bộ thẻ').selectOption({ label: parent });
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 6');
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText('準備');
+
+  await goDecks(page);
+  await page.reload();
+  await goFlash(page);
+  await page.getByLabel('Chọn bộ thẻ').selectOption({ label: child });
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 3');
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText('会議');
 });
 
 test('study: type cells', async ({ page }) => {

@@ -201,15 +201,16 @@ export const memoryRepository: Repository = {
   async listStudyCards(deckId, now, templateSuffix) {
     const deck = decks.find((item) => item.id === deckId);
     if (!deck) return [];
+    const deckIds = subtreeOf(deckId);
     const eligible = cards.filter((card) => (
-      notes.some((note) => note.id === card.noteId && note.deckId === deckId)
+      notes.some((note) => note.id === card.noteId && deckIds.has(note.deckId))
       && (templateSuffix === undefined || MEMORY_TEMPLATE.key.endsWith(templateSuffix))
     ));
     const eligibleIds = new Set(eligible.map((card) => card.id));
     const dayStart = startOfDay(now);
     // Only reviews of eligible cards consume the daily limits.
     const reviewsToday = reviewLogs.filter((log) => (
-      log.deckId === deckId
+      deckIds.has(log.deckId)
       && log.reviewedAt >= dayStart
       && eligibleIds.has(log.cardId)
     )).length;
