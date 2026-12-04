@@ -5,7 +5,9 @@ spec: ../specs/study-cloze.md
 ---
 # Cloze — tự gõ và trắc nghiệm
 
-Stopped at: T2 done; T3 next. Cloze queue filter and typing mode work; choice mode and speech remain.
+Stopped at: all tasks done (T1–T3). Cloze slice complete; next feature is dialogue (STUDY-18).
+
+Verified 2026-12-04: `npm run verify` (49 unit tests), `npm run build` and `npm run test:e2e` (20 tests: 5 deck + 6 notes + 9 study) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Parse/render một `{{c1::...}}`, khớp kanji/kana, tạo 4 lựa chọn ổn định và rating có unit test; chưa có UI.
@@ -21,7 +23,7 @@ Stopped at: T2 done; T3 next. Cloze queue filter and typing mode work; choice mo
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/state/study.ts`, `src/features/study/ClozeView.tsx`, `src/features/study/ClozePrompt.tsx`, `src/App.tsx`, `e2e/study.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Trắc nghiệm 4 lựa chọn + nghe câu**
+- [x] **T3 — Trắc nghiệm 4 lựa chọn + nghe câu**
       Done means: `npm run test:e2e -- --grep "study: cloze choice"` pass; `npm run verify` pass; chuyển Trắc nghiệm thấy đúng 4 phương án, chọn đúng = Good; deck thiếu nhiễu thì nút Trắc nghiệm bị vô hiệu hoá kèm hint; chọn sai hiện đáp án + Again; nút nghe đọc câu đã điền; summary đếm đúng/sai.
       Touches: `src/lib/cloze.ts`, `src/lib/cloze.test.ts`, `src/state/study.ts`, `src/features/study/ClozeView.tsx`, `src/features/study/ClozeChoices.tsx`, `src/features/study/ClozePrompt.tsx`, `e2e/study.spec.ts`
       Depends on: T2
