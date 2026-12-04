@@ -5,7 +5,9 @@ spec: ../specs/study-typing.md
 ---
 # Gõ từ — ô ký tự và gõ tự do
 
-Stopped at: T2 done; T3 next. Cells and free typing sessions work; hints, wrong-answer reveal, English cells and composition guard remain.
+Stopped at: all tasks done (T1–T3). Typing slice complete; next feature is cloze (STUDY-14–17).
+
+Verified 2026-12-04: `npm run verify` (39 unit tests), `npm run build` and `npm run test:e2e` (17 tests: 5 deck + 6 notes + 6 study) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Bảng romaji→kana, tách ô ja/en, khớp ô và quy đổi rating có unit test với dữ liệu cố định; chưa có UI.
@@ -21,7 +23,7 @@ Stopped at: T2 done; T3 next. Cells and free typing sessions work; hints, wrong-
       Touches: `src/state/study.ts`, `src/features/study/TypingView.tsx`, `src/features/study/CellsInput.tsx`, `src/features/study/FreeInput.tsx`, `src/features/study/SessionSummary.tsx`, `src/App.tsx`, `e2e/study.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Gợi ý, đáp án khi sai, tiếng Anh, composition**
+- [x] **T3 — Gợi ý, đáp án khi sai, tiếng Anh, composition**
       Done means: `npm run test:e2e -- --grep "study: type hints and english"` pass; bấm gợi ý mở ô kế tiếp và lượt đó nhận Hard; Enter khi sai hiện đáp án dưới ô sai và nhận Again; Enter khi `isComposing` không chấm; deck en gõ từng chữ cái, dấu cách điền sẵn, không phân biệt hoa thường; "Đúng" trong tổng kết = mọi mức trừ Again cho cả flashcard và gõ.
       Touches: `src/lib/typing.ts`, `src/lib/typing.test.ts`, `src/state/study.ts`, `src/features/study/TypingView.tsx`, `src/features/study/CellsInput.tsx`, `src/features/study/FreeInput.tsx`, `src/features/study/SessionSummary.tsx`, `e2e/study.spec.ts`
       Depends on: T2
