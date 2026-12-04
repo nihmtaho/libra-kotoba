@@ -12,7 +12,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Dev: `npm run dev` → http://localhost:5173
 - Build: `npm run build` (TypeScript + Vite)
 - Lint: `npm run lint` (oxlint). Verify: `npm run verify` (lint + typecheck + unit); the pre-commit hook runs it.
-- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue) and `npm run test:e2e` (Playwright: 5 deck + 6 notes + 10 study flows); the pre-push hook runs e2e.
+- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue) and `npm run test:e2e` (Playwright: 7 deck + 6 notes + 11 study flows); the pre-push hook runs e2e.
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md docs/specs/notes-management.md docs/tasks/notes-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
 - "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (5 tests: create/reload, nested decks, edit/delete, persistence warning, storage error) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, dialogs and banners fit; `scrollWidth` 390; keyboard skip link and dialog flow work. The storage-error test intentionally aborts the worker and logs the expected console error; normal flows are clean. SQLite runs on OPFS; there is no silent memory fallback.
@@ -23,6 +23,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - "Right" on 2026-12-04 (typing T1–T3): `npm run verify` (39 unit tests), `npm run build` and `npm run test:e2e` (17 tests: 5 deck + 6 notes + 6 study) pass. `wanakana` conversion, cell matching (ja kana / en letters), free typing, hint→Hard, wrong-answer reveal→Again, `isComposing` guard and English cells are covered; the shared "Đúng" counter counts every grade except Again. Manual IME and 390×844 checks remain.
 - "Right" on 2026-12-04 (cloze T1–T3): `npm run verify` (49 unit tests), `npm run build` and `npm run test:e2e` (20 tests: 5 deck + 6 notes + 9 study) pass. Cloze parsing, kanji/kana matching, the `-cloze` queue filter, typing mode, four-choice mode with distractors from other notes, the disabled-choice hint and speech button are covered. Speech and manual layout checks remain.
 - "Right" on 2026-12-04 (dialogue T1–T3): `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (21 tests) pass. Dialogue turns, last-turn reveal, self-grade, optional speech input and the empty-answer guard are covered; the mobile dock was widened to 6 columns. Real microphone and 390px checks remain manual.
+- "Right" on 2026-12-05 (DECK-4/5): `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (24 tests: 7 deck + 6 notes + 11 study) pass. Parent decks study their whole subtree, every deck card has Flashcard/Gõ từ/Cloze quick actions that open the session directly, stats refresh after a grade without reload, and the quick row fits 390px. Manual keyboard/mobile checks remain.
 
 ## Module map
 
@@ -41,7 +42,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
-| Deck CRUD, nesting, live stats (DECK-1–5) | in progress | quick-study/parent-study spec written; T1 next | [spec](specs/study-deck-actions.md) · [tasks](tasks/study-deck-actions.md) · [PRD](prd/PRD.md) §2.1 |
+| Deck CRUD, nesting, live stats, quick study (DECK-1–5) | done | DECK-1–5 complete (notes T1–T4, study-deck-actions T1–T3) | [spec](specs/study-deck-actions.md) · [tasks](tasks/study-deck-actions.md) · [PRD](prd/PRD.md) §2.1 |
 | Notes, tags, search, furigana, note types, media (NOTE-1–9) | done | notes slice done (T1–T6); next is the study loop | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
 | Flashcard review, two directions, 4-grade review (STUDY-1–4) | done | flashcard slice done (T1–T3); typing next | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.3 |
 | Cell typing and free typing (STUDY-5–13) | done | typing slice done (T1–T3); cloze next | [spec](specs/study-typing.md) · [tasks](tasks/study-typing.md) · [PRD](prd/PRD.md) §2.3 |
@@ -81,5 +82,5 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Implement `docs/tasks/study-deck-actions.md` T1–T3 (DECK-4/5).
-2. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time. `.apkg` uses full Anki note types and sync is file-based (decided 2026-12-05); media caps and pronunciation recording are deferred.
+1. Write the spec + task file for DATA: JSON backup/restore first, then CSV/JSON import/export, then full Anki `.apkg` note types (DECK-4/5 done).
+2. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT), one feature at a time.

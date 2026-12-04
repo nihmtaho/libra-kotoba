@@ -5,7 +5,9 @@ spec: ../specs/study-deck-actions.md
 ---
 # Học nhanh và gộp deck cha
 
-Stopped at: T2 done; T3 next. Quick-study buttons work; stats-after-review and 390px layout proof remain.
+Stopped at: all tasks done (T1–T3). DECK-1–5 complete; next feature is DATA backup/import/export.
+
+Verified 2026-12-05: `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (24 tests: 7 deck + 6 notes + 11 study) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run test:e2e -- --grep "study: parent deck merges children"` xanh. Queue của deck cha gồm thẻ deck con, deck con chỉ gồm thẻ của nó; giới hạn ngày và thứ tự due/new giữ nguyên.
@@ -20,7 +22,7 @@ Stopped at: T2 done; T3 next. Quick-study buttons work; stats-after-review and 3
       Touches: `src/features/decks/DeckCard.tsx`, `src/features/decks/DecksView.tsx`, `e2e/decks.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Stats cập nhật ngay + layout 390px**
+- [x] **T3 — Stats cập nhật ngay + layout 390px**
       Done means: `npm run test:e2e -- --grep "deck: quick study updates stats"` pass; chấm một thẻ từ quick action, quay về Bộ thẻ thấy số `mới` giảm ngay không reload; nhóm 3 nút không tràn ngang ở 390px; regression toàn bộ e2e xanh.
       Touches: `src/features/decks/DeckCard.tsx`, `e2e/decks.spec.ts`
       Depends on: T2
