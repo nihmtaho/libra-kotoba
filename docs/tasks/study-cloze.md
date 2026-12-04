@@ -5,7 +5,7 @@ spec: ../specs/study-cloze.md
 ---
 # Cloze — tự gõ và trắc nghiệm
 
-Stopped at: T1 done; T2 next. Pure cloze parsing, matching and choice logic committed; no cloze UI yet.
+Stopped at: T2 done; T3 next. Cloze queue filter and typing mode work; choice mode and speech remain.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Parse/render một `{{c1::...}}`, khớp kanji/kana, tạo 4 lựa chọn ổn định và rating có unit test; chưa có UI.
@@ -16,7 +16,7 @@ Stopped at: T1 done; T2 next. Pure cloze parsing, matching and choice logic comm
       Reads: `docs/specs/study-cloze.md`, `src/lib/typing.ts`
       Depends on: none
 
-- [ ] **T2 — Màn Cloze + tự gõ + lọc queue**
+- [x] **T2 — Màn Cloze + tự gõ + lọc queue**
       Done means: `npm run test:e2e -- --grep "study: cloze typing"` pass; `npm run verify` pass; route `cloze` mở phiên chỉ gồm card template `-cloze`; hiện câu có chỗ trống + bản dịch; gõ đáp án (kanji hoặc kana) + Enter chấm; sai hiện đáp án và Again; summary/deck stats đổi; flashcard/typing giữ nguyên số thẻ.
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/state/study.ts`, `src/features/study/ClozeView.tsx`, `src/features/study/ClozePrompt.tsx`, `src/App.tsx`, `e2e/study.spec.ts`
       Depends on: T1
