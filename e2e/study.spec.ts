@@ -55,6 +55,13 @@ async function goDecks(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
 }
 
+async function goType(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Gõ từ', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Gõ từ/ })).toBeVisible();
+}
+
 test('study: review flashcard', async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on('console', (message) => {
@@ -103,6 +110,57 @@ test('study: review flashcard', async ({ page }) => {
   await expect(page.getByText('1 / 2')).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
+});
+
+test('study: type cells', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Gõ ô ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+
+  await page.goto('/');
+  await createDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example: '旅行の準備をします。' });
+
+  await goType(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+
+  await expect(page.getByTestId('typing-cell')).toHaveCount(4);
+  await expect(page.getByText(meaning)).toBeVisible();
+
+  await page.keyboard.type('junbi');
+  await expect(page.getByLabel('Tiến độ')).toHaveText('2 / 3');
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
+});
+
+test('study: type free', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Gõ tự do ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+
+  await page.goto('/');
+  await createDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example: '旅行の準備をします。' });
+
+  await goType(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await page.getByRole('button', { name: 'Tự do' }).click();
+  await expect(page.getByRole('button', { name: 'Tự do' })).toHaveAttribute('aria-pressed', 'true');
+
+  const input = page.getByLabel('Gõ cả biểu thức');
+  await input.fill(expression);
+  await input.press('Enter');
+  await expect(page.getByLabel('Tiến độ')).toHaveText('2 / 3');
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
 });
 
 test('study: limits and summary', async ({ page }) => {

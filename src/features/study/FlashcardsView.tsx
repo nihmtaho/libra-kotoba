@@ -10,9 +10,9 @@ import {
   sessionDirectionAtom,
   sessionIndexAtom,
   sessionPhaseAtom,
+  sessionOwnerAtom,
   sessionResultsAtom,
   sessionReviewNowAtom,
-  sessionSeedAtom,
   startSessionAtom,
   toggleDirectionAtom,
 } from '../../state/study';
@@ -25,39 +25,11 @@ import { PageHeader } from '../../ui/PageHeader';
 import { Flashcard } from './Flashcard';
 import { GradeBar } from './GradeBar';
 import { SessionSummary } from './SessionSummary';
+import { StudyStart } from './StudyStart';
 
 const DeckPicker = styled(Select)`
   width: auto;
   min-width: 180px;
-`;
-
-const StartPanel = styled.section`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 46px 24px;
-  border: 1px solid ${({ theme }) => theme.color.line};
-  border-radius: ${({ theme }) => theme.radius.lg};
-  background: ${({ theme }) => theme.color.panel};
-  text-align: center;
-`;
-
-const StartTitle = styled.h2`
-  margin: 0;
-  color: ${({ theme }) => theme.color.ink};
-  font-family: ${({ theme }) => theme.font.serif};
-  font-size: 28px;
-  font-weight: 600;
-`;
-
-const StartMeta = styled.p`
-  margin: 0;
-  color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 11px;
 `;
 
 const Progress = styled.p`
@@ -77,7 +49,7 @@ export function FlashcardsView() {
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
   const setView = useSetAtom(viewAtom);
   const session = useAtomValue(sessionAtom);
-  const seed = useAtomValue(sessionSeedAtom);
+  const owner = useAtomValue(sessionOwnerAtom);
   const index = useAtomValue(sessionIndexAtom);
   const phase = useAtomValue(sessionPhaseAtom);
   const direction = useAtomValue(sessionDirectionAtom);
@@ -110,7 +82,7 @@ export function FlashcardsView() {
   }
 
   const current: StudyCard | undefined = session[index];
-  const started = seed > 0;
+  const started = owner === 'flash';
 
   async function handleGrade(rating: Grade, elapsedMs: number, card: StudyCard) {
     setError(null);
@@ -124,7 +96,7 @@ export function FlashcardsView() {
 
   function handleRestart() {
     setError(null);
-    startSession();
+    startSession('flash');
   }
 
   return (
@@ -158,11 +130,11 @@ export function FlashcardsView() {
           description="Mọi thẻ trong bộ đã được lên lịch cho ngày mai hoặc muộn hơn."
         />
       ) : !started ? (
-        <StartPanel>
-          <StartTitle>{deck.name}</StartTitle>
-          <StartMeta>{session.length} thẻ sẵn sàng</StartMeta>
-          <Button onClick={startSession}>Bắt đầu học</Button>
-        </StartPanel>
+        <StudyStart
+          title={deck.name}
+          meta={`${session.length} thẻ sẵn sàng`}
+          onStart={() => startSession('flash')}
+        />
       ) : !current ? (
         <SessionSummary
           correct={results.correct}

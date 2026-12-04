@@ -5,6 +5,7 @@ import { DecksView } from './features/decks/DecksView';
 import { NotesView } from './features/notes/NotesView';
 import { ComingSoon } from './features/study/ComingSoon';
 import { FlashcardsView } from './features/study/FlashcardsView';
+import { TypingView } from './features/study/TypingView';
 import {
   persistenceAtom,
   requestPersistAtom,
@@ -84,7 +85,9 @@ export default function App() {
               ? <NotesView />
               : view === 'flash'
                 ? <FlashcardsView />
-                : <ComingSoon view={view} />}
+                : view === 'type'
+                  ? <TypingView />
+                  : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>
