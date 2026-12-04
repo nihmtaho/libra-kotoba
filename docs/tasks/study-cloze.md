@@ -5,12 +5,12 @@ spec: ../specs/study-cloze.md
 ---
 # Cloze — tự gõ và trắc nghiệm
 
-Stopped at: planned; T1 next. Flashcard và typing đã xong; chưa có cloze.
+Stopped at: T1 done; T2 next. Pure cloze parsing, matching and choice logic committed; no cloze UI yet.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Parse/render một `{{c1::...}}`, khớp kanji/kana, tạo 4 lựa chọn ổn định và rating có unit test; chưa có UI.
 
-- [ ] **T1 — Logic cloze thuần**
+- [x] **T1 — Logic cloze thuần**
       Done means: `npm run verify` pass (unit test `src/lib/cloze.ts`); `npm run build` pass; parse `旅行の{{c1::準備}}をします。` thành before/answer/after và render câu đầy đủ; gõ `準備` hoặc `じゅんび` đều đúng; en không phân biệt hoa thường; lựa chọn gồm đáp án đúng + tối đa 3 nhiễu khác nhau, ổn định theo `card.id`, loại đáp án đúng và dedupe; thiếu nhiễu trả `null`/cờ để UI tắt Trắc nghiệm; rating đúng = Good, sai = Again; cloze rỗng/không hợp lệ không được chấp nhận.
       Touches: `src/lib/cloze.ts`, `src/lib/cloze.test.ts`
       Reads: `docs/specs/study-cloze.md`, `src/lib/typing.ts`
