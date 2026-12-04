@@ -129,6 +129,14 @@ const Stat = styled.span<{ $tone: 'blue' | 'clay' | 'muted' }>`
   }
 `;
 
+const Quick = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid ${({ theme }) => theme.color.line};
+`;
+
 const Actions = styled.div`
   display: flex;
   align-items: center;
@@ -136,15 +144,24 @@ const Actions = styled.div`
   gap: 8px;
 `;
 
+export type QuickStudyOwner = 'flash' | 'type' | 'cloze';
+
+const QUICK_ACTIONS: ReadonlyArray<{ owner: QuickStudyOwner; label: string }> = [
+  { owner: 'flash', label: 'Flashcard' },
+  { owner: 'type', label: 'Gõ từ' },
+  { owner: 'cloze', label: 'Cloze' },
+];
+
 export interface DeckCardProps {
   deck: DeckWithStats;
   parentName?: string;
   onOpen: (id: number) => void;
   onEdit: (deck: DeckWithStats) => void;
   onDelete: (deck: DeckWithStats) => void;
+  onStudy: (deck: DeckWithStats, owner: QuickStudyOwner) => void;
 }
 
-export function DeckCard({ deck, parentName, onOpen, onEdit, onDelete }: DeckCardProps) {
+export function DeckCard({ deck, parentName, onOpen, onEdit, onDelete, onStudy }: DeckCardProps) {
   return (
     <Root>
       <Top>
@@ -169,6 +186,19 @@ export function DeckCard({ deck, parentName, onOpen, onEdit, onDelete }: DeckCar
         <Stat $tone="clay">{deck.stats.dueCount} đến hạn</Stat>
         <Stat $tone="muted">{deck.stats.totalNotes} ghi chú</Stat>
       </Stats>
+      <Quick role="group" aria-label={`Học nhanh: ${deck.name}`}>
+        {QUICK_ACTIONS.map((action) => (
+          <Button
+            key={action.owner}
+            size="sm"
+            variant="secondary"
+            aria-label={`Học nhanh ${action.label}: ${deck.name}`}
+            onClick={() => onStudy(deck, action.owner)}
+          >
+            {action.label}
+          </Button>
+        ))}
+      </Quick>
       <Actions>
         <Button size="sm" variant="ghost" onClick={() => onEdit(deck)}>
           Sửa

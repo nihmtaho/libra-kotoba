@@ -3,11 +3,13 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { DeckWithStats } from '../../db/types';
 import { decksAtom, totalsAtom } from '../../state/decks';
+import { startSessionAtom } from '../../state/study';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
 import { DeckCard } from './DeckCard';
+import type { QuickStudyOwner } from './DeckCard';
 import { DeckDialog } from './DeckDialog';
 import { DeleteDeckDialog } from './DeleteDeckDialog';
 import { TodayPanel } from './TodayPanel';
@@ -52,6 +54,7 @@ export function DecksView() {
   const totals = useAtomValue(totalsAtom);
   const setView = useSetAtom(viewAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
+  const startSession = useSetAtom(startSessionAtom);
   const [formOpen, setFormOpen] = useState(false);
   const [editingDeck, setEditingDeck] = useState<DeckWithStats | null>(null);
   const [deletingDeck, setDeletingDeck] = useState<DeckWithStats | null>(null);
@@ -76,6 +79,12 @@ export function DecksView() {
   function openDeck(id: number) {
     setCurrentDeck(id);
     setView('notes');
+  }
+
+  function quickStudy(deck: DeckWithStats, owner: QuickStudyOwner) {
+    setCurrentDeck(deck.id);
+    startSession(owner);
+    setView(owner);
   }
 
   return (
@@ -111,6 +120,7 @@ export function DecksView() {
                 onOpen={openDeck}
                 onEdit={openEdit}
                 onDelete={setDeletingDeck}
+                onStudy={quickStudy}
               />
             ))}
           </Grid>
