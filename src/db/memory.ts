@@ -1,6 +1,7 @@
 import type { Repository } from './repository';
-import { aggregateStats } from './types';
-import type { DeckWithStats, Note } from './types';
+import { aggregateStats, DECK_HAS_NOTES_MESSAGE } from './types';
+import type { DeckWithStats, Note, UpdateNoteInput } from './types';
+import { mergeFields } from '../lib/notes';
 
 let decks: DeckWithStats[] = [];
 let notes: Note[] = [];
@@ -67,6 +68,12 @@ export const memoryRepository: Repository = {
     const current = decks.find((deck) => deck.id === id);
     if (!current) {
       return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy bộ thẻ.' } };
+    }
+    if (input.language !== current.language && notes.some((note) => note.deckId === id)) {
+      return {
+        ok: false,
+        error: { code: 'DECK_HAS_NOTES', message: DECK_HAS_NOTES_MESSAGE },
+      };
     }
 
     const parentId = input.parentId ?? null;
@@ -138,5 +145,29 @@ export const memoryRepository: Repository = {
 
     notes = [...notes, note];
     return { ok: true, value: { ...note, fields: { ...note.fields }, tags: [...note.tags] } };
+  },
+  async updateNote(id, input: UpdateNoteInput) {
+    const current = notes.find((note) => note.id === id);
+    if (!current) {
+      return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy ghi chú.' } };
+    }
+    const updated: Note = {
+      ...current,
+      fields: mergeFields(current.fields, input.fields),
+      tags: [...input.tags],
+      updatedAt: Date.now(),
+    };
+    notes = notes.map((note) => (note.id === id ? updated : note));
+    return {
+      ok: true,
+      value: { ...updated, fields: { ...updated.fields }, tags: [...updated.tags] },
+    };
+  },
+  async deleteNote(id) {
+    if (!notes.some((note) => note.id === id)) {
+      return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy ghi chú.' } };
+    }
+    notes = notes.filter((note) => note.id !== id);
+    return { ok: true, value: undefined };
   },
 };

@@ -1,4 +1,4 @@
-import type { CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput } from './types';
+import type { CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, Note, NoteType, Result, UpdateDeckInput, UpdateNoteInput } from './types';
 
 export interface Repository {
   listDecks(): Promise<DeckWithStats[]>;
@@ -9,4 +9,6 @@ export interface Repository {
   listNoteTypes(): Promise<NoteType[]>;
   listNotes(deckId: number): Promise<Note[]>;
   createNote(input: CreateNoteInput): Promise<Result<Note>>;
+  updateNote(id: number, input: UpdateNoteInput): Promise<Result<Note>>;
+  deleteNote(id: number): Promise<Result<void>>;
 }

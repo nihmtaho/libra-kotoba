@@ -38,6 +38,9 @@ export interface LibraryTotals {
 
 export type AppErrorCode = 'DECK_HAS_NOTES' | 'DB_UNAVAILABLE';
 
+export const DECK_HAS_NOTES_MESSAGE =
+  'Bộ thẻ đã có ghi chú. Xoá ghi chú trước khi đổi ngôn ngữ.';
+
 export interface AppError {
   code: AppErrorCode;
   message: string;
@@ -113,6 +116,10 @@ export interface Note {
 export interface CreateNoteInput {
   deckId: number;
   noteTypeId: number;
+  fields: NoteFields;
+  tags: string[];
+}
+export interface UpdateNoteInput {
   fields: NoteFields;
   tags: string[];
 }

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSetAtom } from 'jotai';
 import styled from 'styled-components';
-import type { NoteField, NoteFields, NoteType } from '../../db/types';
+import type { Note, NoteField, NoteFields, NoteType } from '../../db/types';
 import { normalizeTags } from '../../lib/notes';
-import { createNoteAtom } from '../../state/notes';
+import { createNoteAtom, updateNoteAtom } from '../../state/notes';
 import { Button } from '../../ui/Button';
 import { ErrorText, Field, Hint, Input, Label, Select, TextArea } from '../../ui/Field';
 import { Icon } from '../../ui/icons';
@@ -62,15 +62,26 @@ const Actions = styled.div`
 export interface NoteDialogProps {
   deckId: number;
   noteType: NoteType;
+  note?: Note | null;
   onClose: () => void;
 }
 
-export function NoteDialog({ deckId, noteType, onClose }: NoteDialogProps) {
+export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const createNote = useSetAtom(createNoteAtom);
+  const updateNote = useSetAtom(updateNoteAtom);
   const fields = noteType.fields.filter((field) => field.kind !== 'media');
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [tags, setTags] = useState('');
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    if (note) {
+      for (const field of fields) {
+        const value = note.fields[field.key];
+        if (typeof value === 'string') initial[field.key] = value;
+      }
+    }
+    return initial;
+  });
+  const [tags, setTags] = useState(note ? note.tags.join(', ') : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,22 +152,25 @@ export function NoteDialog({ deckId, noteType, onClose }: NoteDialogProps) {
       return;
     }
 
-    const nextFields: NoteFields = {};
+    const nextFields: NoteFields = note ? { ...note.fields } : {};
     for (const field of fields) {
       const value = (values[field.key] ?? '').trim();
       if (value) nextFields[field.key] = value;
+      else delete nextFields[field.key];
     }
 
     setSaving(true);
     setError(null);
 
     try {
-      const result = await createNote({
-        deckId,
-        noteTypeId: noteType.id,
-        fields: nextFields,
-        tags: normalizeTags(tags),
-      });
+      const result = note
+        ? await updateNote(note.id, { fields: nextFields, tags: normalizeTags(tags) })
+        : await createNote({
+          deckId,
+          noteTypeId: noteType.id,
+          fields: nextFields,
+          tags: normalizeTags(tags),
+        });
       if (!result.ok) {
         setError(result.error.message);
         return;
@@ -175,7 +189,7 @@ export function NoteDialog({ deckId, noteType, onClose }: NoteDialogProps) {
       aria-labelledby="note-dialog-title"
     >
       <Head>
-        <Title id="note-dialog-title">Ghi chú mới</Title>
+        <Title id="note-dialog-title">{note ? 'Sửa ghi chú' : 'Ghi chú mới'}</Title>
         <IconButton label="Đóng" onClick={onClose}>
           <Icon name="close" />
         </IconButton>
@@ -207,7 +221,7 @@ export function NoteDialog({ deckId, noteType, onClose }: NoteDialogProps) {
             Huỷ
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? 'Đang lưu…' : 'Thêm ghi chú'}
+            {saving ? 'Đang lưu…' : (note ? 'Lưu ghi chú' : 'Thêm ghi chú')}
           </Button>
         </Actions>
       </Form>

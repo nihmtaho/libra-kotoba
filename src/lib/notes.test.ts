@@ -10,6 +10,7 @@ import {
   normalizeTags,
   noteStatus,
   parseFurigana,
+  planCardSync,
 } from './notes.ts';
 import type { Note, NoteType } from '../db/types.ts';
 
@@ -86,6 +87,25 @@ test('applicableTemplates requires every field and counts media refs', () => {
   assert.deepEqual(applicableTemplates({ expression: '準備', meaning: '', cloze: '' }, templates), []);
 });
 
+test('planCardSync adds missing cards and removes only unreviewed cards', () => {
+  const existing = [
+    { templateIdx: 0, reps: 3, lastReview: 123 },
+    { templateIdx: 1, reps: 0, lastReview: null },
+    { templateIdx: 2, reps: 0, lastReview: null },
+  ];
+  assert.deepEqual(planCardSync(existing, [1, 3]), { add: [3], remove: [2] });
+  assert.deepEqual(planCardSync([], [0, 1]), { add: [0, 1], remove: [] });
+  assert.deepEqual(
+    planCardSync([{ templateIdx: 0, reps: 2, lastReview: 5 }], []),
+    { add: [], remove: [] },
+    'a reviewed card is kept even when its template is no longer applicable',
+  );
+  assert.deepEqual(
+    planCardSync([{ templateIdx: 0, reps: 0, lastReview: 5 }], []),
+    { add: [], remove: [] },
+    'a card with a review timestamp is never removed',
+  );
+});
 test('noteStatus uses the least mature card state', () => {
   assert.equal(noteStatus([]), 'new');
   assert.equal(noteStatus([0]), 'new');

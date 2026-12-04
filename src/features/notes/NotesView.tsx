@@ -18,6 +18,7 @@ import { Input, Select } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
 import { RubyText } from '../../ui/Ruby';
 import { NoteDialog } from './NoteDialog';
+import { DeleteNoteDialog } from './DeleteNoteDialog';
 
 const DeckPicker = styled(Select)`
   width: auto;
@@ -117,6 +118,11 @@ const Tag = styled.span`
   font-family: ${({ theme }) => theme.font.mono};
   font-size: 10px;
 `;
+const RowActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+`;
 
 function text(fields: NoteFields, key: string | undefined): string {
   if (!key) return '';
@@ -124,7 +130,17 @@ function text(fields: NoteFields, key: string | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
-function NoteRow({ note, noteType }: { note: Note; noteType: NoteType }) {
+function NoteRow({
+  note,
+  noteType,
+  onEdit,
+  onDelete,
+}: {
+  note: Note;
+  noteType: NoteType;
+  onEdit: (note: Note) => void;
+  onDelete: (note: Note, expression: string) => void;
+}) {
   const primary = noteType.fields.find((field) => field.role === 'primary');
   const reading = noteType.fields.find((field) => field.role === 'reading');
   const meaning = noteType.fields.find((field) => field.role === 'meaning');
@@ -144,6 +160,26 @@ function NoteRow({ note, noteType }: { note: Note; noteType: NoteType }) {
           {note.tags.map((tag) => <Tag key={tag}>#{tag}</Tag>)}
         </Tags>
       </Td>
+      <Td>
+        <RowActions>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Sửa ${expression}`}
+            onClick={() => onEdit(note)}
+          >
+            Sửa
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Xoá ${expression}`}
+            onClick={() => onDelete(note, expression)}
+          >
+            Xoá
+          </Button>
+        </RowActions>
+      </Td>
     </tr>
   );
 }
@@ -162,6 +198,11 @@ export function NotesView() {
   const statusFilter = useAtomValue(statusFilterAtom);
   const setStatusFilter = useSetAtom(statusFilterAtom);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [deletingNote, setDeletingNote] = useState<{
+    note: Note;
+    expression: string;
+  } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const deck = decks.find((item) => item.id === currentDeckId) ?? decks[0] ?? null;
@@ -297,11 +338,18 @@ export function NotesView() {
               <Th>Biểu thức</Th>
               <Th>Nghĩa</Th>
               <Th>Tag</Th>
+              <Th>Thao tác</Th>
             </tr>
           </thead>
           <tbody>
             {visibleNotes.map((note) => (
-              <NoteRow key={note.id} note={note} noteType={noteType} />
+              <NoteRow
+                key={note.id}
+                note={note}
+                noteType={noteType}
+                onEdit={setEditingNote}
+                onDelete={(target, expression) => setDeletingNote({ note: target, expression })}
+              />
             ))}
           </tbody>
         </Table>
@@ -312,6 +360,21 @@ export function NotesView() {
           deckId={deck.id}
           noteType={noteType}
           onClose={() => setDialogOpen(false)}
+        />
+      ) : null}
+      {editingNote && noteType ? (
+        <NoteDialog
+          deckId={deck.id}
+          noteType={noteType}
+          note={editingNote}
+          onClose={() => setEditingNote(null)}
+        />
+      ) : null}
+      {deletingNote ? (
+        <DeleteNoteDialog
+          note={deletingNote.note}
+          expression={deletingNote.expression}
+          onClose={() => setDeletingNote(null)}
         />
       ) : null}
     </>

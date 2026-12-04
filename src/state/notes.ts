@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { repository } from '../db';
-import type { CreateNoteInput, Note, NoteStatus } from '../db/types';
+import type { CreateNoteInput, Note, NoteStatus, UpdateNoteInput } from '../db/types';
 import { dbVersionAtom } from './decks';
 import { currentDeckIdAtom } from './ui';
 
@@ -24,6 +24,22 @@ export const createNoteAtom = atom(
   null,
   async (_get, set, input: CreateNoteInput) => {
     const result = await repository.createNote(input);
+    if (result.ok) set(dbVersionAtom, (version) => version + 1);
+    return result;
+  },
+);
+export const updateNoteAtom = atom(
+  null,
+  async (_get, set, id: number, input: UpdateNoteInput) => {
+    const result = await repository.updateNote(id, input);
+    if (result.ok) set(dbVersionAtom, (version) => version + 1);
+    return result;
+  },
+);
+export const deleteNoteAtom = atom(
+  null,
+  async (_get, set, id: number) => {
+    const result = await repository.deleteNote(id);
     if (result.ok) set(dbVersionAtom, (version) => version + 1);
     return result;
   },

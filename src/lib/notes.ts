@@ -103,6 +103,32 @@ export function applicableTemplates(
   ));
 }
 
+export interface ExistingCard {
+  templateIdx: number;
+  reps: number;
+  lastReview: number | null;
+}
+export interface CardSyncPlan {
+  add: number[];
+  remove: number[];
+}
+export function planCardSync(
+  existing: readonly ExistingCard[],
+  wanted: readonly number[],
+): CardSyncPlan {
+  const wantedSet = new Set(wanted);
+  const existingSet = new Set(existing.map((card) => card.templateIdx));
+  return {
+    add: wanted.filter((templateIdx) => !existingSet.has(templateIdx)),
+    remove: existing
+      .filter((card) => (
+        !wantedSet.has(card.templateIdx)
+        && card.reps === 0
+        && card.lastReview === null
+      ))
+      .map((card) => card.templateIdx),
+  };
+}
 export function noteStatus(states: readonly number[]): NoteStatus {
   if (states.length === 0) return 'new';
   if (states.includes(3)) return 'relearning';

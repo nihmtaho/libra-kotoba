@@ -1,4 +1,4 @@
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteType, UpdateDeckInput } from '../types';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteType, UpdateDeckInput, UpdateNoteInput } from '../types';
 
 export interface DeckRecord {
   id: number;
@@ -20,6 +20,8 @@ export type WorkerRequestPayload =
   | { type: 'listNoteTypes' }
   | { type: 'listNotes'; deckId: number }
   | { type: 'createNote'; input: CreateNoteInput }
+  | { type: 'updateNote'; noteId: number; input: UpdateNoteInput }
+  | { type: 'deleteNote'; noteId: number }
   | { type: 'libraryTotals' };
 
 export type WorkerRequest = WorkerRequestPayload & { id: number };

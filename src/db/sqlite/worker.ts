@@ -4,8 +4,9 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput } from '../types';
-import { applicableTemplates, autoCloze, normalizeTags, noteStatus } from '../../lib/notes';
+import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, Note, NoteField, NoteFields, NoteTemplate, NoteType, UpdateDeckInput, UpdateNoteInput } from '../types';
+import { DECK_HAS_NOTES_MESSAGE } from '../types';
+import { applicableTemplates, autoCloze, mergeFields, normalizeTags, noteStatus, planCardSync } from '../../lib/notes';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -120,8 +121,12 @@ function isInSubtree(db: Database, deckId: number, candidateId: number): boolean
 }
 
 function updateDeck(db: Database, deckId: number, input: UpdateDeckInput): DeckRecord {
-  const existing = db.selectObject('SELECT id FROM decks WHERE id = ?', [deckId]);
+  const existing = db.selectObject('SELECT id, language FROM decks WHERE id = ?', [deckId]);
   if (!existing) throw new Error('Không tìm thấy bộ thẻ.');
+  if (toLanguage(existing.language) !== input.language) {
+    const hasNotes = db.selectObject('SELECT 1 AS found FROM notes WHERE deck_id = ? LIMIT 1', [deckId]);
+    if (hasNotes) throw new Error(DECK_HAS_NOTES_MESSAGE);
+  }
 
   const parentId = input.parentId ?? null;
   if (parentId !== null) {
@@ -396,6 +401,99 @@ function createNote(db: Database, input: CreateNoteInput): Note {
   };
 }
 
+function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note {
+  const row = db.selectObject(
+    `SELECT id, deck_id, note_type_id, fields_json, tags, created_at
+     FROM notes
+     WHERE id = ?`,
+    [noteId],
+  );
+  if (!row) throw new Error('Không tìm thấy ghi chú.');
+  const noteTypeId = Number(row.note_type_id);
+  const typeRow = db.selectObject(
+    'SELECT fields_json, templates_json FROM note_types WHERE id = ?',
+    [noteTypeId],
+  );
+  if (!typeRow) throw new Error('Không tìm thấy kiểu ghi chú.');
+  const definitions = parseNoteFieldList(typeRow.fields_json);
+  const incoming = normalizeFields(input.fields);
+  const fields = mergeFields(parseNoteFields(row.fields_json), incoming);
+  for (const definition of definitions) {
+    if (definition.kind !== 'media' && !(definition.key in incoming)) {
+      delete fields[definition.key];
+    }
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === 'string' && value.trim() === '') delete fields[key];
+  }
+  applyAutoCloze(definitions, fields);
+  const templates = parseNoteTemplateList(typeRow.templates_json);
+  const wanted = applicableTemplates(fields, templates);
+  const cardRows = db.selectObjects(
+    'SELECT template_idx, reps, last_review FROM cards WHERE note_id = ?',
+    [noteId],
+  );
+  const plan = planCardSync(
+    cardRows.map((card) => ({
+      templateIdx: Number(card.template_idx),
+      reps: Number(card.reps ?? 0),
+      lastReview: card.last_review == null ? null : Number(card.last_review),
+    })),
+    wanted,
+  );
+  const tags = normalizeTags(input.tags.join(','));
+  const now = Date.now();
+  db.exec('BEGIN');
+  try {
+    db.exec({
+      sql: 'UPDATE notes SET fields_json = ?, tags = ?, updated_at = ? WHERE id = ?',
+      bind: [JSON.stringify(fields), JSON.stringify(tags), now, noteId],
+    });
+    for (const templateIdx of plan.remove) {
+      db.exec({
+        sql: 'DELETE FROM cards WHERE note_id = ? AND template_idx = ?',
+        bind: [noteId, templateIdx],
+      });
+    }
+    for (const templateIdx of plan.add) {
+      db.exec({
+        sql: `INSERT INTO cards (note_id, template_idx, due, reps, lapses, state)
+              VALUES (?, ?, ?, 0, 0, 0)`,
+        bind: [noteId, templateIdx, now],
+      });
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  const states = db.selectObjects('SELECT state FROM cards WHERE note_id = ?', [noteId]);
+  return {
+    id: noteId,
+    deckId: Number(row.deck_id),
+    noteTypeId,
+    fields,
+    tags,
+    status: noteStatus(states.map((card) => Number(card.state))),
+    createdAt: Number(row.created_at ?? 0),
+    updatedAt: now,
+  };
+}
+
+function deleteNote(db: Database, noteId: number): void {
+  const existing = db.selectObject('SELECT id FROM notes WHERE id = ?', [noteId]);
+  if (!existing) throw new Error('Không tìm thấy ghi chú.');
+  db.exec('BEGIN');
+  try {
+    db.exec({ sql: 'DELETE FROM cards WHERE note_id = ?', bind: [noteId] });
+    db.exec({ sql: 'DELETE FROM notes WHERE id = ?', bind: [noteId] });
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 function serializeError(error: unknown): AppError {
   return {
     code: 'DB_UNAVAILABLE',
@@ -437,6 +535,17 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'createNote':
         respond({ id: request.id, ok: true, data: createNote(db, request.input) });
+        break;
+      case 'updateNote':
+        respond({
+          id: request.id,
+          ok: true,
+          data: updateNote(db, request.noteId, request.input),
+        });
+        break;
+      case 'deleteNote':
+        deleteNote(db, request.noteId);
+        respond({ id: request.id, ok: true, data: null });
         break;
       case 'libraryTotals':
         respond({ id: request.id, ok: true, data: libraryTotals(db) });
