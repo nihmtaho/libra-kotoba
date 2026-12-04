@@ -4,6 +4,7 @@ import { useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { Note, NoteField, NoteFields, NoteType } from '../../db/types';
 import { normalizeTags } from '../../lib/notes';
+import { suggestReading } from '../../lib/reading';
 import { createNoteAtom, updateNoteAtom } from '../../state/notes';
 import { Button } from '../../ui/Button';
 import { ErrorText, Field, Hint, Input, Label, Select, TextArea } from '../../ui/Field';
@@ -59,6 +60,13 @@ const Actions = styled.div`
   margin-top: 4px;
 `;
 
+const ReadingRow = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
 export interface NoteDialogProps {
   deckId: number;
   noteType: NoteType;
@@ -84,6 +92,8 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
   const [tags, setTags] = useState(note ? note.tags.join(', ') : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [readingLoading, setReadingLoading] = useState(false);
+  const [readingError, setReadingError] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -98,10 +108,54 @@ export function NoteDialog({ deckId, noteType, note, onClose }: NoteDialogProps)
     setValues((current) => ({ ...current, [key]: value }));
   }
 
+  async function suggest(field: NoteField) {
+    const source = noteType.fields.find((entry) => entry.role === 'primary');
+    const text = (source ? (values[source.key] ?? '') : '').trim();
+    if (!text) {
+      setReadingError('Nhập biểu thức trước để gợi ý cách đọc.');
+      return;
+    }
+    setReadingLoading(true);
+    setReadingError(null);
+    try {
+      update(field.key, await suggestReading(text));
+    } catch {
+      setReadingError('Không tải được từ điển. Nhập tay nhé.');
+    } finally {
+      setReadingLoading(false);
+    }
+  }
+
   function control(field: NoteField) {
     const id = `note-field-${field.key}`;
     const value = values[field.key] ?? '';
     const required = field.required ? true : undefined;
+
+    if (field.kind === 'furigana') {
+      return (
+        <>
+          <Input
+            id={id}
+            value={value}
+            onChange={(event) => update(field.key, event.target.value)}
+            aria-required={required}
+          />
+          <ReadingRow>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={readingLoading || value.trim() !== ''}
+              onClick={() => void suggest(field)}
+            >
+              Gợi ý cách đọc
+            </Button>
+            {readingLoading ? <Hint role="status">Đang tải từ điển…</Hint> : null}
+            {readingError ? <ErrorText role="alert">{readingError}</ErrorText> : null}
+          </ReadingRow>
+        </>
+      );
+    }
 
     if (field.kind === 'textarea') {
       return (

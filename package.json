@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-kuromoji.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-kuromoji.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -14,6 +16,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@sglkc/kuromoji": "^1.1.0",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "jotai": "^3.0.2",
     "react": "^19.3.1",

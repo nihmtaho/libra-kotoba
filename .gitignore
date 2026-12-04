@@ -4,6 +4,7 @@
 .commandcode/
 node_modules/
 dist/
+public/kuromoji/
 coverage/
 test-results/
 playwright-report/
