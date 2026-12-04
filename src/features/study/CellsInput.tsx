@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import styled, { keyframes } from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 import { Rating } from 'ts-fsrs';
 import type { StudyCard } from '../../db/types';
 import type { Grade } from '../../lib/srs';
@@ -69,7 +69,7 @@ const Cell = styled.span<{ $state: CellState; $revealed: boolean }>`
   font-family: ${({ theme }) => theme.font.jp};
   font-size: 26px;
   line-height: 1;
-  ${({ $state }) => ($state === 'wrong' ? `animation: ${shake} 160ms ease 2;` : '')}
+  ${({ $state }) => ($state === 'wrong' ? css`animation: ${shake} 160ms ease 2;` : '')}
   ${({ $revealed }) => ($revealed ? 'border-style: dashed;' : '')}
 
   @media (prefers-reduced-motion: reduce) {

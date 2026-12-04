@@ -27,7 +27,7 @@ export const sessionAtom = atom(async (get): Promise<StudyCard[]> => {
 export const sessionIndexAtom = atom(0);
 export const sessionPhaseAtom = atom<StudyPhase>('ask');
 export const sessionDirectionAtom = atom<StudyDirection>('forward');
-export const sessionResultsAtom = atom({ correct: 0, again: 0 });
+export const sessionResultsAtom = atom({ correct: 0, again: 0, hard: 0 });
 export const sessionReviewNowAtom = atom(0);
 
 export const startSessionAtom = atom(null, (_get, set, owner: SessionOwner) => {
@@ -36,7 +36,7 @@ export const startSessionAtom = atom(null, (_get, set, owner: SessionOwner) => {
   set(sessionIndexAtom, 0);
   set(sessionPhaseAtom, 'ask');
   set(sessionDirectionAtom, 'forward');
-  set(sessionResultsAtom, { correct: 0, again: 0 });
+  set(sessionResultsAtom, { correct: 0, again: 0, hard: 0 });
   set(sessionReviewNowAtom, 0);
 });
 
@@ -71,6 +71,7 @@ export const gradeCardAtom = atom(null, async (_get, set, input: GradeInput) => 
     set(sessionResultsAtom, (results) => ({
       correct: results.correct + (input.rating === Rating.Again ? 0 : 1),
       again: results.again + (input.rating === Rating.Again ? 1 : 0),
+      hard: results.hard + (input.rating === Rating.Hard ? 1 : 0),
     }));
   }
   return result;

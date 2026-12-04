@@ -217,6 +217,7 @@ export function TypingView() {
           correct={results.correct}
           total={session.length}
           again={results.again}
+          hard={results.hard}
           onRestart={handleRestart}
           onBack={() => setView('decks')}
         />

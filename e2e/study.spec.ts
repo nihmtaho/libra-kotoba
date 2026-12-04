@@ -7,12 +7,20 @@ function deckCard(page: Page, name: string) {
   });
 }
 
-async function createDeck(page: Page, name: string, language: 'ja' | 'en' = 'ja') {
+async function createDeck(
+  page: Page,
+  name: string,
+  language: 'ja' | 'en' = 'ja',
+  newPerDay?: number,
+) {
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
   if (language === 'en') {
     await dialog.getByLabel('Ngôn ngữ').selectOption({ label: 'Tiếng Anh' });
+  }
+  if (newPerDay !== undefined) {
+    await dialog.getByLabel('Thẻ mới mỗi ngày').fill(String(newPerDay));
   }
   await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
   await expect(dialog).toBeHidden();
@@ -60,6 +68,20 @@ async function goType(page: Page) {
     .getByRole('button', { name: 'Gõ từ', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: /Gõ từ/ })).toBeVisible();
+}
+
+async function addEnglishNote(
+  page: Page,
+  input: { phrase: string; ipa: string; meaning: string },
+) {
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Ghi chú mới' })).toBeVisible();
+  await dialog.getByLabel('Cụm từ', { exact: true }).fill(input.phrase);
+  await dialog.getByLabel('IPA', { exact: true }).fill(input.ipa);
+  await dialog.getByLabel('Nghĩa (VI)', { exact: true }).fill(input.meaning);
+  await dialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await expect(dialog).toBeHidden();
 }
 
 test('study: review flashcard', async ({ page }) => {
@@ -202,4 +224,75 @@ test('study: limits and summary', async ({ page }) => {
   const reloadedDialog = page.getByRole('dialog');
   await expect(reloadedDialog.getByLabel('Thẻ mới mỗi ngày')).toHaveValue('1');
   await expect(reloadedDialog.getByLabel('Tỉ lệ nhớ')).toHaveValue('0.9');
+});
+
+test('study: type hints and english', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Gợi ý ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck, 'ja', 1);
+  await openNotes(page, deck);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '準備はいいですか。',
+  });
+
+  await goType(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await page.getByRole('button', { name: 'Gợi ý' }).click();
+  await expect(page.getByTestId('typing-cell').first()).toHaveText('じ');
+
+  await page.keyboard.type('junbi');
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+  await expect(page.getByText('1 thẻ mức Khó')).toBeVisible();
+
+  await goDecks(page);
+  const enDeck = `English ${stamp}`;
+  await createDeck(page, enDeck, 'en', 1);
+  await openNotes(page, enDeck);
+  await addEnglishNote(page, {
+    phrase: 'Good morning!',
+    ipa: '/ɡʊd ˈmɔːnɪŋ/',
+    meaning: 'Chào buổi sáng',
+  });
+
+  await page.reload();
+  await goType(page);
+  await page.getByLabel('Chọn bộ thẻ').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await page.getByLabel('Gõ cụm từ').pressSequentially('goodmorning');
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+});
+
+test('study: type wrong answer', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Sai ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck, 'ja', 1);
+  await openNotes(page, deck);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '準備はいいですか。',
+  });
+
+  await goType(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  const input = page.getByLabel('Gõ romaji');
+  await input.pressSequentially('gakko');
+
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(page.getByText(/Đáp án:/)).toHaveCount(0);
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Đáp án: 準備 (じゅんび)')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByText(/Đúng 0\s*\/\s*1/)).toBeVisible();
+  await expect(page.getByText('1 lần chấm Lại')).toBeVisible();
 });

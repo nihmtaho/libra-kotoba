@@ -50,6 +50,7 @@ export interface SessionSummaryProps {
   correct: number;
   total: number;
   again: number;
+  hard?: number;
   onRestart: () => void;
   onBack: () => void;
 }
@@ -58,6 +59,7 @@ export function SessionSummary({
   correct,
   total,
   again,
+  hard = 0,
   onRestart,
   onBack,
 }: SessionSummaryProps) {
@@ -66,6 +68,7 @@ export function SessionSummary({
       <Title id="session-summary-title">Xong phiên học.</Title>
       <Score>Đúng {correct} / {total}</Score>
       <Detail>{again} lần chấm Lại</Detail>
+      {hard > 0 ? <Detail>{hard} thẻ mức Khó</Detail> : null}
       <Actions>
         <Button onClick={onRestart}>Học tiếp</Button>
         <Button variant="secondary" onClick={onBack}>Về Bộ thẻ</Button>
