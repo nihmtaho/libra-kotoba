@@ -5,7 +5,7 @@ spec: ../specs/study-deck-actions.md
 ---
 # Học nhanh và gộp deck cha
 
-Stopped at: T1 done; T2 next. Parent-deck merged queue is committed; quick-study buttons are not.
+Stopped at: T2 done; T3 next. Quick-study buttons work; stats-after-review and 390px layout proof remain.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run test:e2e -- --grep "study: parent deck merges children"` xanh. Queue của deck cha gồm thẻ deck con, deck con chỉ gồm thẻ của nó; giới hạn ngày và thứ tự due/new giữ nguyên.
@@ -15,7 +15,7 @@ Stopped at: T1 done; T2 next. Parent-deck merged queue is committed; quick-study
       Touches: `src/db/sqlite/worker.ts`, `src/db/memory.ts`, `e2e/study.spec.ts`
       Depends on: none
 
-- [ ] **T2 — Nút học nhanh trên card deck**
+- [x] **T2 — Nút học nhanh trên card deck**
       Done means: `npm run test:e2e -- --grep "deck: quick study"` pass; `npm run verify` pass; card deck có 3 nút `Học nhanh Flashcard/Gõ từ/Cloze` kèm tên deck; bấm mở thẳng phiên đúng deck, không qua `Bắt đầu học`; deck rỗng mở empty state không lỗi.
       Touches: `src/features/decks/DeckCard.tsx`, `src/features/decks/DecksView.tsx`, `e2e/decks.spec.ts`
       Depends on: T1
