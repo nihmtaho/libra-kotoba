@@ -261,6 +261,46 @@ test('deck: quick study', async ({ page }) => {
   await expect(deckCard(page, deck)).toBeVisible();
 });
 
+test('deck: quick study updates stats', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Học nhanh ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+  const example = '旅行の準備をします。';
+
+  await page.goto('/');
+  await createQuickDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example });
+
+  await goDecks(page);
+  await deckCard(page, deck)
+    .getByRole('button', { name: `Học nhanh Flashcard: ${deck}` })
+    .click();
+
+  await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByText(meaning)).toBeVisible();
+  await page.getByRole('button', { name: /^Được / }).click();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const quick = deckCard(page, deck).getByRole('group', { name: `Học nhanh: ${deck}` });
+  await expect(quick).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const rightEdges = await quick.getByRole('button').evaluateAll((buttons) => (
+    buttons.map((button) => button.getBoundingClientRect().right)
+  ));
+  expect(rightEdges).toHaveLength(3);
+  for (const right of rightEdges) {
+    expect(right).toBeLessThanOrEqual(390);
+  }
+});
+
 test('persistence warning', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.storage.persist = () => Promise.resolve(false);
