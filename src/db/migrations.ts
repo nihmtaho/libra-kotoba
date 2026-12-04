@@ -1,11 +1,13 @@
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import schemaSql from './schema.sql?raw';
 import notesSql from './notes.sql?raw';
+import srsSql from './srs.sql?raw';
 
-// Each migration runs once, in order; schema.sql is 1, notes.sql is 2.
+// Each migration runs once, in order; schema.sql is 1, notes.sql is 2, srs.sql is 3.
 const migrations = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: notesSql },
+  { version: 3, sql: srsSql },
 ];
 
 function currentVersion(db: Database): number {

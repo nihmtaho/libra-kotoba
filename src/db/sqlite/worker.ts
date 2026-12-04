@@ -4,9 +4,10 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
+import { parseDeckConfig, scheduleCard, startOfDay } from '../../lib/srs';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -320,6 +321,125 @@ function listNotes(db: Database, deckId: number): Note[] {
   });
 }
 
+const cardColumns = 'c.id, c.note_id, c.template_idx, c.due, c.stability, c.difficulty, c.elapsed_days, c.scheduled_days, c.reps, c.lapses, c.state, c.last_review';
+
+function toCardRecord(row: Record<string, SqlValue>): CardRecord {
+  return {
+    id: Number(row.id),
+    noteId: Number(row.note_id),
+    templateIdx: Number(row.template_idx ?? 0),
+    due: Number(row.due ?? 0),
+    stability: Number(row.stability ?? 0),
+    difficulty: Number(row.difficulty ?? 0),
+    elapsedDays: Number(row.elapsed_days ?? 0),
+    scheduledDays: Number(row.scheduled_days ?? 0),
+    reps: Number(row.reps ?? 0),
+    lapses: Number(row.lapses ?? 0),
+    state: Number(row.state ?? 0),
+    lastReview: row.last_review == null ? null : Number(row.last_review),
+  };
+}
+
+function listStudyCards(db: Database, deckId: number, now: number): StudyCard[] {
+  const deck = db.selectObject('SELECT config_json FROM decks WHERE id = ?', [deckId]);
+  if (!deck) throw new Error('Không tìm thấy bộ thẻ.');
+  const config = parseDeckConfig(deck.config_json);
+  const dayStart = startOfDay(now);
+  const reviewsToday = Number(db.selectValue(
+    `SELECT COUNT(*) FROM review_logs rl
+     JOIN cards c ON c.id = rl.card_id
+     JOIN notes n ON n.id = c.note_id
+     WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
+    [deckId, dayStart],
+  ) ?? 0);
+  // shortcut: a new card reviewed twice today has reps > 1, so it stops counting as new.
+  const newToday = Number(db.selectValue(
+    `SELECT COUNT(*) FROM cards c
+     JOIN notes n ON n.id = c.note_id
+     WHERE n.deck_id = ? AND c.reps = 1 AND c.last_review >= ?`,
+    [deckId, dayStart],
+  ) ?? 0);
+  const dueLimit = Math.max(0, config.reviewsPerDay - reviewsToday);
+  const newLimit = Math.max(0, config.newPerDay - newToday);
+  const select = `SELECT ${cardColumns}, n.fields_json, n.note_type_id, nt.language, nt.templates_json
+    FROM cards c
+    JOIN notes n ON n.id = c.note_id
+    JOIN note_types nt ON nt.id = n.note_type_id`;
+  const dueRows = dueLimit === 0 ? [] : db.selectObjects(
+    `${select}
+     WHERE n.deck_id = ? AND c.state != 0 AND c.due <= ?
+     ORDER BY c.due ASC, c.id ASC
+     LIMIT ?`,
+    [deckId, now, dueLimit],
+  );
+  const newRows = newLimit === 0 ? [] : db.selectObjects(
+    `${select}
+     WHERE n.deck_id = ? AND c.state = 0
+     ORDER BY c.id ASC
+     LIMIT ?`,
+    [deckId, newLimit],
+  );
+  const result: StudyCard[] = [];
+  for (const row of [...dueRows, ...newRows]) {
+    const template = parseNoteTemplateList(row.templates_json)[Number(row.template_idx ?? 0)];
+    if (!template) continue;
+    result.push({
+      card: toCardRecord(row),
+      noteId: Number(row.note_id),
+      fields: parseNoteFields(row.fields_json),
+      template,
+      language: toLanguage(row.language),
+    });
+  }
+  return result;
+}
+
+function reviewCard(db: Database, input: ReviewCardInput): CardRecord {
+  db.exec('BEGIN');
+  try {
+    const row = db.selectObject(
+      `SELECT ${cardColumns}, d.config_json
+       FROM cards c
+       JOIN notes n ON n.id = c.note_id
+       JOIN decks d ON d.id = n.deck_id
+       WHERE c.id = ?`,
+      [input.cardId],
+    );
+    if (!row) throw new Error('Không tìm thấy thẻ.');
+    const card = toCardRecord(row);
+    const config = parseDeckConfig(row.config_json);
+    const schedule = scheduleCard(card, input.now, input.rating, config.desiredRetention);
+    db.exec({
+      sql: `UPDATE cards
+            SET due = ?, stability = ?, difficulty = ?, elapsed_days = ?,
+                scheduled_days = ?, reps = ?, lapses = ?, state = ?, last_review = ?
+            WHERE id = ?`,
+      bind: [
+        schedule.due,
+        schedule.stability,
+        schedule.difficulty,
+        schedule.elapsedDays,
+        schedule.scheduledDays,
+        schedule.reps,
+        schedule.lapses,
+        schedule.state,
+        schedule.lastReview,
+        input.cardId,
+      ],
+    });
+    db.exec({
+      sql: `INSERT INTO review_logs (card_id, mode, rating, reviewed_at, elapsed_ms)
+            VALUES (?, ?, ?, ?, ?)`,
+      bind: [input.cardId, input.mode, input.rating, input.now, input.elapsedMs],
+    });
+    db.exec('COMMIT');
+    return { ...card, ...schedule };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 function normalizeFields(input: NoteFields): NoteFields {
   const fields: NoteFields = {};
   for (const [key, value] of Object.entries(input)) {
@@ -595,6 +715,16 @@ async function handle(request: WorkerRequest): Promise<void> {
       case 'deleteNote':
         deleteNote(db, request.noteId);
         respond({ id: request.id, ok: true, data: null });
+        break;
+      case 'listStudyCards':
+        respond({
+          id: request.id,
+          ok: true,
+          data: listStudyCards(db, request.deckId, request.now),
+        });
+        break;
+      case 'reviewCard':
+        respond({ id: request.id, ok: true, data: reviewCard(db, request.input) });
         break;
       case 'putMedia': {
         const record = putMedia(db, request.input);

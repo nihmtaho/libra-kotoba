@@ -1,6 +1,6 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -87,6 +87,12 @@ export class SqliteRepository implements Repository {
     return this.write(async () => {
       await this.request<null>({ type: 'deleteNote', noteId: id });
     });
+  }
+  async listStudyCards(deckId: number, now: number): Promise<StudyCard[]> {
+    return this.request<StudyCard[]>({ type: 'listStudyCards', deckId, now });
+  }
+  async reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>> {
+    return this.write(() => this.request<CardRecord>({ type: 'reviewCard', input }));
   }
 
   async putMedia(input: PutMediaInput): Promise<MediaRecord> {

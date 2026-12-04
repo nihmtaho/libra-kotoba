@@ -1,4 +1,4 @@
-import type { CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, UpdateDeckInput, UpdateNoteInput } from './types';
+import type { CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from './types';
 
 export interface Repository {
   listDecks(): Promise<DeckWithStats[]>;
@@ -11,6 +11,8 @@ export interface Repository {
   createNote(input: CreateNoteInput): Promise<Result<Note>>;
   updateNote(id: number, input: UpdateNoteInput): Promise<Result<Note>>;
   deleteNote(id: number): Promise<Result<void>>;
+  listStudyCards(deckId: number, now: number): Promise<StudyCard[]>;
+  reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>>;
   putMedia(input: PutMediaInput): Promise<MediaRecord>;
   getMedia(id: number): Promise<MediaRecord | null>;
 }

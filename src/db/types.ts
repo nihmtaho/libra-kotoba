@@ -132,3 +132,42 @@ export interface UpdateNoteInput {
   fields: NoteFields;
   tags: string[];
 }
+
+export interface CardRecord {
+  id: number;
+  noteId: number;
+  templateIdx: number;
+  due: number;
+  stability: number;
+  difficulty: number;
+  elapsedDays: number;
+  scheduledDays: number;
+  reps: number;
+  lapses: number;
+  state: number;
+  lastReview: number | null;
+}
+
+export interface StudyCard {
+  card: CardRecord;
+  noteId: number;
+  fields: NoteFields;
+  template: NoteTemplate;
+  language: Language;
+}
+
+export interface DeckConfig {
+  newPerDay: number;
+  reviewsPerDay: number;
+  desiredRetention: number;
+}
+
+export type ReviewMode = 'flash' | 'type_cells' | 'type_free' | 'cloze' | 'dialogue';
+
+export interface ReviewCardInput {
+  cardId: number;
+  rating: number;
+  mode: ReviewMode;
+  now: number;
+  elapsedMs: number;
+}
