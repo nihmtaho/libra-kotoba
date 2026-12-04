@@ -5,8 +5,11 @@ import type { StudyCard } from '../../db/types';
 import { checkCloze, clozeRating, parseCloze, renderCloze } from '../../lib/cloze';
 import type { ClozeParts } from '../../lib/cloze';
 import type { Grade } from '../../lib/srs';
+import type { ClozeMode } from '../../state/study';
 import { Button } from '../../ui/Button';
 import { Input } from '../../ui/Field';
+import { ClozeChoices } from './ClozeChoices';
+import { SpeakButton } from './SpeakButton';
 
 const Root = styled.div`
   display: flex;
@@ -38,6 +41,11 @@ const Row = styled.div`
   gap: 10px;
 `;
 
+const SpeakRow = styled.div`
+  display: flex;
+  justify-content: center;
+`;
+
 const Reveal = styled.div`
   display: flex;
   flex-direction: column;
@@ -60,14 +68,17 @@ export function clozePartsFor(card: StudyCard): ClozeParts | null {
 
 export interface ClozePromptProps {
   card: StudyCard;
+  mode: ClozeMode;
+  choices: readonly string[] | null;
   onGrade: (rating: Grade, elapsedMs: number) => Promise<boolean>;
 }
 
-export function ClozePrompt({ card, onGrade }: ClozePromptProps) {
+export function ClozePrompt({ card, mode, choices, onGrade }: ClozePromptProps) {
   const parts = clozePartsFor(card);
   const [value, setValue] = useState('');
   const [revealed, setRevealed] = useState(false);
   const [wrong, setWrong] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const startedAt = useRef(0);
@@ -106,6 +117,17 @@ export function ClozePrompt({ card, onGrade }: ClozePromptProps) {
     }
   }
 
+  function handlePick(choice: string) {
+    if (!parts || submitted.current || busy || picked !== null) return;
+    setPicked(choice);
+    setRevealed(true);
+    if (choice === parts.answer) {
+      void submit(clozeRating(true));
+    } else {
+      setWrong(true);
+    }
+  }
+
   const translation = text(card, 'exampleVi') || text(card, 'meaning');
 
   return (
@@ -113,19 +135,32 @@ export function ClozePrompt({ card, onGrade }: ClozePromptProps) {
       <PromptText aria-label="Câu cloze">{renderCloze(parts, revealed)}</PromptText>
       {translation ? <Translation aria-label="Bản dịch">{translation}</Translation> : null}
 
-      <Row>
-        <Input
-          ref={inputRef}
-          aria-label="Gõ đáp án cloze"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={card.language === 'ja' ? 'Gõ kana hoặc kanji…' : 'Gõ cụm từ…'}
-          value={value}
-          disabled={revealed || busy}
-          onChange={(event) => setValue(event.target.value)}
-          onKeyDown={handleKeyDown}
+      <SpeakRow>
+        <SpeakButton text={renderCloze(parts, true)} language={card.language} />
+      </SpeakRow>
+
+      {mode === 'choice' && choices ? (
+        <ClozeChoices
+          choices={choices}
+          answer={parts.answer}
+          picked={picked}
+          onPick={handlePick}
         />
-      </Row>
+      ) : (
+        <Row>
+          <Input
+            ref={inputRef}
+            aria-label="Gõ đáp án cloze"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={card.language === 'ja' ? 'Gõ kana hoặc kanji…' : 'Gõ cụm từ…'}
+            value={value}
+            disabled={revealed || busy}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+        </Row>
+      )}
 
       {wrong ? (
         <Reveal role="status">

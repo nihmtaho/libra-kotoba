@@ -10,10 +10,12 @@ export type StudyDirection = 'forward' | 'reverse';
 export type StudyPhase = 'ask' | 'show';
 export type SessionOwner = 'flash' | 'type' | 'cloze';
 export type TypeMode = 'cells' | 'free';
+export type ClozeMode = 'type' | 'choice';
 
 export const sessionSeedAtom = atom(0);
 export const sessionOwnerAtom = atom<SessionOwner | null>(null);
 export const typeModeAtom = atom<TypeMode>('cells');
+export const clozeModeAtom = atom<ClozeMode>('type');
 
 // Deliberately no dbVersionAtom dependency: bumping it after each grade would
 // refetch and reorder the queue mid-session.

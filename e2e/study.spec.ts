@@ -314,6 +314,55 @@ test('study: cloze typing', async ({ page }) => {
   await expect(deckCard(page, deck)).toContainText('2 mới');
 });
 
+test('study: cloze choice', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Cloze chọn ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck, 'ja', 1);
+  await openNotes(page, deck);
+  for (const item of [
+    { expression: '準備', reading: 'じゅんび', meaning: 'Chuẩn bị', example: '旅行の準備をします。' },
+    { expression: '会議', reading: 'かいぎ', meaning: 'Cuộc họp', example: '会議は三時からです。' },
+    { expression: '旅行', reading: 'りょこう', meaning: 'Du lịch', example: '夏に旅行します。' },
+    { expression: '勉強', reading: 'べんきょう', meaning: 'Học tập', example: '毎日勉強します。' },
+  ]) {
+    await addNote(page, item);
+  }
+
+  await goCloze(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await page.getByRole('button', { name: 'Trắc nghiệm' }).click();
+
+  const group = page.getByRole('group', { name: 'Chọn đáp án cloze' });
+  await expect(group.getByRole('button')).toHaveCount(4);
+  await group.getByRole('button', { name: '準備', exact: true }).click();
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+});
+
+test('study: cloze choice needs distractors', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Cloze thiếu nhiễu ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '旅行の準備をします。',
+  });
+
+  await goCloze(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+
+  await expect(page.getByRole('button', { name: 'Trắc nghiệm' })).toBeDisabled();
+  await expect(
+    page.getByText('Cần ít nhất 3 ghi chú cloze khác trong bộ thẻ.'),
+  ).toBeVisible();
+});
+
 test('study: type wrong answer', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const deck = `Sai ${stamp}`;
