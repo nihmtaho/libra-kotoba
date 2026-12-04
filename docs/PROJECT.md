@@ -41,7 +41,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 | Deck CRUD, nesting, live stats (DECK-1–5) | in progress | deck management slice done (T1–T4); quick-study/parent-study actions pending | [PRD](prd/PRD.md) §2.1 · [spec](specs/deck-management.md) · [tasks](tasks/deck-management.md) |
 | Notes, tags, search, furigana, note types, media (NOTE-1–9) | done | notes slice done (T1–T6); next is the study loop | [PRD](prd/PRD.md) §2.2 · [spec](specs/notes-management.md) · [tasks](tasks/notes-management.md) |
 | Flashcard review, two directions, 4-grade review (STUDY-1–4) | done | flashcard slice done (T1–T3); typing next | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.3 |
-| Cell typing and free typing (STUDY-5–13) | planned | not started | `docs/prd/PRD.md` §2.3 |
+| Cell typing and free typing (STUDY-5–13) | in progress | spec written; T1 next | [spec](specs/study-typing.md) · [tasks](tasks/study-typing.md) · [PRD](prd/PRD.md) §2.3 |
 | Cloze and dialogue response (STUDY-14–18) | planned | not started | `docs/prd/PRD.md` §2.3 |
 | Session progress, speech, review logging (STUDY-19–21) | done | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
 | FSRS scheduling (SRS-1–5) | done | T1–T3 | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
@@ -74,7 +74,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Write the spec + task file for cell/free typing (STUDY-5–13), then implement it on top of the flashcard session and review log.
-2. Then cloze (STUDY-14–17) and dialogue (STUDY-18), each with its own spec and tasks.
+1. Implement `docs/tasks/study-typing.md` T1–T3 (STUDY-5–13), reusing the session and review log from flashcards.
+2. Then spec + implement cloze (STUDY-14–17) and dialogue (STUDY-18).
 3. Add deck quick-study actions (DECK-4) and parent-deck merged study (DECK-5) on top of the study slice.
 4. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time.
