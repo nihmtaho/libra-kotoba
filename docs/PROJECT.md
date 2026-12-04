@@ -45,7 +45,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 | Flashcard review, two directions, 4-grade review (STUDY-1–4) | done | flashcard slice done (T1–T3); typing next | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.3 |
 | Cell typing and free typing (STUDY-5–13) | done | typing slice done (T1–T3); cloze next | [spec](specs/study-typing.md) · [tasks](tasks/study-typing.md) · [PRD](prd/PRD.md) §2.3 |
 | Cloze (STUDY-14–17) | done | cloze slice done (T1–T3) | [spec](specs/study-cloze.md) · [tasks](tasks/study-cloze.md) · [PRD](prd/PRD.md) §2.3 |
-| Tình huống → phản hồi (STUDY-18) | planned | not started | [PRD](prd/PRD.md) §2.3 |
+| Tình huống → phản hồi (STUDY-18) | in progress | spec written; T1 next | [spec](specs/study-dialogue.md) · [tasks](tasks/study-dialogue.md) · [PRD](prd/PRD.md) §2.3 |
 | Session progress, speech, review logging (STUDY-19–21) | done | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
 | FSRS scheduling (SRS-1–5) | done | T1–T3 | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
 | Local DB, backup, import/export (DATA-1–8) | planned | not started | `docs/prd/PRD.md` §2.5 |
@@ -77,6 +77,6 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Write the spec + task file for dialogue (STUDY-18), then implement it on top of the shared session and review log.
+1. Implement `docs/tasks/study-dialogue.md` T1–T3 (STUDY-18) on the shared session and review log.
 2. Then deck quick-study actions (DECK-4) and parent-deck merged study (DECK-5).
 4. Then media compression, data backup/import/export, stats, PWA offline shell, optional sync, Tauri and offline JMdict (MEDIA, DATA, STATS, PWA, SYNC, DESK, DICT), one feature at a time.
