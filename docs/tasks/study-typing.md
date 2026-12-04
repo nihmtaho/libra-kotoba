@@ -5,7 +5,7 @@ spec: ../specs/study-typing.md
 ---
 # Gõ từ — ô ký tự và gõ tự do
 
-Stopped at: T1 done; T2 next. Pure typing logic (wanakana, cells, grading) is committed; no typing UI yet.
+Stopped at: T2 done; T3 next. Cells and free typing sessions work; hints, wrong-answer reveal, English cells and composition guard remain.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Bảng romaji→kana, tách ô ja/en, khớp ô và quy đổi rating có unit test với dữ liệu cố định; chưa có UI.
@@ -16,7 +16,7 @@ Stopped at: T1 done; T2 next. Pure typing logic (wanakana, cells, grading) is co
       Reads: `docs/specs/study-typing.md`
       Depends on: none
 
-- [ ] **T2 — Màn Gõ từ: ô ký tự và tự do**
+- [x] **T2 — Màn Gõ từ: ô ký tự và tự do**
       Done means: `npm run test:e2e -- --grep "study: type cells|study: type free"` pass; `npm run verify` pass; route `type` mở phiên; chế độ Ô ký tự gõ `junbi` tự điền 4 ô, tự hoàn thành và chấm Good; chế độ Tự do gõ `準備` + Enter chấm Good; summary và deck stats đổi đúng; nút đổi chế độ giữ trong phiên.
       Touches: `src/state/study.ts`, `src/features/study/TypingView.tsx`, `src/features/study/CellsInput.tsx`, `src/features/study/FreeInput.tsx`, `src/features/study/SessionSummary.tsx`, `src/App.tsx`, `e2e/study.spec.ts`
       Depends on: T1
