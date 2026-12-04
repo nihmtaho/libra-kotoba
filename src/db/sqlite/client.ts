@@ -89,8 +89,12 @@ export class SqliteRepository implements Repository {
       await this.request<null>({ type: 'deleteNote', noteId: id });
     });
   }
-  async listStudyCards(deckId: number, now: number): Promise<StudyCard[]> {
-    return this.request<StudyCard[]>({ type: 'listStudyCards', deckId, now });
+  async listStudyCards(
+    deckId: number,
+    now: number,
+    templateSuffix?: string,
+  ): Promise<StudyCard[]> {
+    return this.request<StudyCard[]>({ type: 'listStudyCards', deckId, now, templateSuffix });
   }
   async reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>> {
     return this.write(() => this.request<CardRecord>({ type: 'reviewCard', input }));

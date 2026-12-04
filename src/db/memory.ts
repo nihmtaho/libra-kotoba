@@ -198,24 +198,29 @@ export const memoryRepository: Repository = {
     reviewLogs = reviewLogs.filter((log) => !removedCardIds.has(log.cardId));
     return { ok: true, value: undefined };
   },
-  async listStudyCards(deckId, now) {
+  async listStudyCards(deckId, now, templateSuffix) {
     const deck = decks.find((item) => item.id === deckId);
     if (!deck) return [];
-    const deckCards = cards.filter((card) => (
+    const eligible = cards.filter((card) => (
       notes.some((note) => note.id === card.noteId && note.deckId === deckId)
+      && (templateSuffix === undefined || MEMORY_TEMPLATE.key.endsWith(templateSuffix))
     ));
+    const eligibleIds = new Set(eligible.map((card) => card.id));
     const dayStart = startOfDay(now);
+    // Only reviews of eligible cards consume the daily limits.
     const reviewsToday = reviewLogs.filter((log) => (
-      log.deckId === deckId && log.reviewedAt >= dayStart
+      log.deckId === deckId
+      && log.reviewedAt >= dayStart
+      && eligibleIds.has(log.cardId)
     )).length;
-    const newToday = deckCards.filter((card) => (
+    const newToday = eligible.filter((card) => (
       card.reps === 1 && card.lastReview !== null && card.lastReview >= dayStart
     )).length;
-    const due = deckCards
+    const due = eligible
       .filter((card) => card.state !== 0 && card.due <= now)
       .sort((a, b) => a.due - b.due || a.id - b.id)
       .slice(0, Math.max(0, deck.config.reviewsPerDay - reviewsToday));
-    const fresh = deckCards
+    const fresh = eligible
       .filter((card) => card.state === 0)
       .sort((a, b) => a.id - b.id)
       .slice(0, Math.max(0, deck.config.newPerDay - newToday));

@@ -3,6 +3,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { DecksView } from './features/decks/DecksView';
 import { NotesView } from './features/notes/NotesView';
+import { ClozeView } from './features/study/ClozeView';
 import { ComingSoon } from './features/study/ComingSoon';
 import { FlashcardsView } from './features/study/FlashcardsView';
 import { TypingView } from './features/study/TypingView';
@@ -87,7 +88,9 @@ export default function App() {
                 ? <FlashcardsView />
                 : view === 'type'
                   ? <TypingView />
-                  : <ComingSoon view={view} />}
+                  : view === 'cloze'
+                    ? <ClozeView />
+                    : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>

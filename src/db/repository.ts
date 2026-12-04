@@ -11,7 +11,7 @@ export interface Repository {
   createNote(input: CreateNoteInput): Promise<Result<Note>>;
   updateNote(id: number, input: UpdateNoteInput): Promise<Result<Note>>;
   deleteNote(id: number): Promise<Result<void>>;
-  listStudyCards(deckId: number, now: number): Promise<StudyCard[]>;
+  listStudyCards(deckId: number, now: number, templateSuffix?: string): Promise<StudyCard[]>;
   reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>>;
   putMedia(input: PutMediaInput): Promise<MediaRecord>;
   getMedia(id: number): Promise<MediaRecord | null>;

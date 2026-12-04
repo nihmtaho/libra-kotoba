@@ -23,7 +23,7 @@ export type WorkerRequestPayload =
   | { type: 'createNote'; input: CreateNoteInput }
   | { type: 'updateNote'; noteId: number; input: UpdateNoteInput }
   | { type: 'deleteNote'; noteId: number }
-  | { type: 'listStudyCards'; deckId: number; now: number }
+  | { type: 'listStudyCards'; deckId: number; now: number; templateSuffix?: string }
   | { type: 'reviewCard'; input: ReviewCardInput }
   | { type: 'putMedia'; input: PutMediaInput }
   | { type: 'getMedia'; mediaId: number }

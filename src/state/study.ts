@@ -8,7 +8,7 @@ import { currentDeckIdAtom } from './ui';
 
 export type StudyDirection = 'forward' | 'reverse';
 export type StudyPhase = 'ask' | 'show';
-export type SessionOwner = 'flash' | 'type';
+export type SessionOwner = 'flash' | 'type' | 'cloze';
 export type TypeMode = 'cells' | 'free';
 
 export const sessionSeedAtom = atom(0);
@@ -22,6 +22,13 @@ export const sessionAtom = atom(async (get): Promise<StudyCard[]> => {
   const deckId = get(currentDeckIdAtom);
   if (deckId === null) return [];
   return repository.listStudyCards(deckId, Date.now());
+});
+
+export const clozeSessionAtom = atom(async (get): Promise<StudyCard[]> => {
+  get(sessionSeedAtom);
+  const deckId = get(currentDeckIdAtom);
+  if (deckId === null) return [];
+  return repository.listStudyCards(deckId, Date.now(), '-cloze');
 });
 
 export const sessionIndexAtom = atom(0);
@@ -47,7 +54,7 @@ export const toggleDirectionAtom = atom(null, (_get, set) => {
   set(sessionPhaseAtom, 'ask');
 });
 
-export type GradeMode = Extract<ReviewMode, 'flash' | 'type_cells' | 'type_free'>;
+export type GradeMode = Extract<ReviewMode, 'flash' | 'type_cells' | 'type_free' | 'cloze'>;
 
 export interface GradeInput {
   cardId: number;

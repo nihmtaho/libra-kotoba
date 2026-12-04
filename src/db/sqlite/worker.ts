@@ -352,58 +352,114 @@ function toCardRecord(row: Record<string, SqlValue>): CardRecord {
   };
 }
 
-function listStudyCards(db: Database, deckId: number, now: number): StudyCard[] {
+function listStudyCards(
+  db: Database,
+  deckId: number,
+  now: number,
+  templateSuffix?: string,
+): StudyCard[] {
   const deck = db.selectObject('SELECT config_json FROM decks WHERE id = ?', [deckId]);
   if (!deck) throw new Error('Không tìm thấy bộ thẻ.');
   const config = parseDeckConfig(deck.config_json);
   const dayStart = startOfDay(now);
-  const reviewsToday = Number(db.selectValue(
-    `SELECT COUNT(*) FROM review_logs rl
-     JOIN cards c ON c.id = rl.card_id
-     JOIN notes n ON n.id = c.note_id
-     WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
-    [deckId, dayStart],
-  ) ?? 0);
-  // shortcut: a new card reviewed twice today has reps > 1, so it stops counting as new.
-  const newToday = Number(db.selectValue(
-    `SELECT COUNT(*) FROM cards c
-     JOIN notes n ON n.id = c.note_id
-     WHERE n.deck_id = ? AND c.reps = 1 AND c.last_review >= ?`,
-    [deckId, dayStart],
-  ) ?? 0);
-  const dueLimit = Math.max(0, config.reviewsPerDay - reviewsToday);
-  const newLimit = Math.max(0, config.newPerDay - newToday);
   const select = `SELECT ${cardColumns}, n.fields_json, n.note_type_id, nt.language, nt.templates_json
     FROM cards c
     JOIN notes n ON n.id = c.note_id
     JOIN note_types nt ON nt.id = n.note_type_id`;
-  const dueRows = dueLimit === 0 ? [] : db.selectObjects(
-    `${select}
-     WHERE n.deck_id = ? AND c.state != 0 AND c.due <= ?
-     ORDER BY c.due ASC, c.id ASC
-     LIMIT ?`,
-    [deckId, now, dueLimit],
-  );
-  const newRows = newLimit === 0 ? [] : db.selectObjects(
-    `${select}
-     WHERE n.deck_id = ? AND c.state = 0
-     ORDER BY c.id ASC
-     LIMIT ?`,
-    [deckId, newLimit],
-  );
-  const result: StudyCard[] = [];
-  for (const row of [...dueRows, ...newRows]) {
-    const template = parseNoteTemplateList(row.templates_json)[Number(row.template_idx ?? 0)];
-    if (!template) continue;
-    result.push({
-      card: toCardRecord(row),
-      noteId: Number(row.note_id),
-      fields: parseNoteFields(row.fields_json),
-      template,
-      language: toLanguage(row.language),
-    });
+
+  if (templateSuffix === undefined) {
+    const reviewsToday = Number(db.selectValue(
+      `SELECT COUNT(*) FROM review_logs rl
+       JOIN cards c ON c.id = rl.card_id
+       JOIN notes n ON n.id = c.note_id
+       WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
+      [deckId, dayStart],
+    ) ?? 0);
+    // shortcut: a new card reviewed twice today has reps > 1, so it stops counting as new.
+    const newToday = Number(db.selectValue(
+      `SELECT COUNT(*) FROM cards c
+       JOIN notes n ON n.id = c.note_id
+       WHERE n.deck_id = ? AND c.reps = 1 AND c.last_review >= ?`,
+      [deckId, dayStart],
+    ) ?? 0);
+    const dueLimit = Math.max(0, config.reviewsPerDay - reviewsToday);
+    const newLimit = Math.max(0, config.newPerDay - newToday);
+    const dueRows = dueLimit === 0 ? [] : db.selectObjects(
+      `${select}
+       WHERE n.deck_id = ? AND c.state != 0 AND c.due <= ?
+       ORDER BY c.due ASC, c.id ASC
+       LIMIT ?`,
+      [deckId, now, dueLimit],
+    );
+    const newRows = newLimit === 0 ? [] : db.selectObjects(
+      `${select}
+       WHERE n.deck_id = ? AND c.state = 0
+       ORDER BY c.id ASC
+       LIMIT ?`,
+      [deckId, newLimit],
+    );
+    const result: StudyCard[] = [];
+    for (const row of [...dueRows, ...newRows]) {
+      const template = parseNoteTemplateList(row.templates_json)[Number(row.template_idx ?? 0)];
+      if (!template) continue;
+      result.push({
+        card: toCardRecord(row),
+        noteId: Number(row.note_id),
+        fields: parseNoteFields(row.fields_json),
+        template,
+        language: toLanguage(row.language),
+      });
+    }
+    return result;
   }
-  return result;
+
+  const rows = db.selectObjects(
+    `${select}
+     WHERE n.deck_id = ?
+     ORDER BY c.due ASC, c.id ASC`,
+    [deckId],
+  );
+  const eligible: { row: Record<string, SqlValue>; template: NoteTemplate }[] = [];
+  for (const row of rows) {
+    const template = parseNoteTemplateList(row.templates_json)[Number(row.template_idx ?? 0)];
+    if (template?.key.endsWith(templateSuffix)) eligible.push({ row, template });
+  }
+  const eligibleIds = new Set(eligible.map(({ row }) => Number(row.id)));
+  const reviewRows = db.selectObjects(
+    `SELECT rl.card_id FROM review_logs rl
+     JOIN cards c ON c.id = rl.card_id
+     JOIN notes n ON n.id = c.note_id
+     WHERE n.deck_id = ? AND rl.reviewed_at >= ?`,
+    [deckId, dayStart],
+  );
+  // Only reviews of eligible cards consume the daily limits.
+  const reviewsToday = reviewRows.filter((row) => eligibleIds.has(Number(row.card_id))).length;
+  // shortcut: a new card reviewed twice today has reps > 1, so it stops counting as new.
+  const newToday = eligible.filter(({ row }) => (
+    Number(row.reps ?? 0) === 1
+    && row.last_review != null
+    && Number(row.last_review) >= dayStart
+  )).length;
+  const dueLimit = Math.max(0, config.reviewsPerDay - reviewsToday);
+  const newLimit = Math.max(0, config.newPerDay - newToday);
+  const due = eligible
+    .filter(({ row }) => Number(row.state ?? 0) !== 0 && Number(row.due ?? 0) <= now)
+    .sort((left, right) => (
+      Number(left.row.due ?? 0) - Number(right.row.due ?? 0)
+      || Number(left.row.id) - Number(right.row.id)
+    ))
+    .slice(0, dueLimit);
+  const fresh = eligible
+    .filter(({ row }) => Number(row.state ?? 0) === 0)
+    .sort((left, right) => Number(left.row.id) - Number(right.row.id))
+    .slice(0, newLimit);
+  return [...due, ...fresh].map(({ row, template }) => ({
+    card: toCardRecord(row),
+    noteId: Number(row.note_id),
+    fields: parseNoteFields(row.fields_json),
+    template,
+    language: toLanguage(row.language),
+  }));
 }
 
 function reviewCard(db: Database, input: ReviewCardInput): CardRecord {
@@ -732,7 +788,7 @@ async function handle(request: WorkerRequest): Promise<void> {
         respond({
           id: request.id,
           ok: true,
-          data: listStudyCards(db, request.deckId, request.now),
+          data: listStudyCards(db, request.deckId, request.now, request.templateSuffix),
         });
         break;
       case 'reviewCard':

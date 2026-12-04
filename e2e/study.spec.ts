@@ -34,7 +34,13 @@ async function openNotes(page: Page, deck: string) {
 
 async function addNote(
   page: Page,
-  input: { expression: string; reading: string; meaning: string; example?: string },
+  input: {
+    expression: string;
+    reading: string;
+    meaning: string;
+    example?: string;
+    exampleVi?: string;
+  },
 ) {
   await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
   const dialog = page.getByRole('dialog');
@@ -44,6 +50,9 @@ async function addNote(
   await dialog.getByLabel('Nghĩa (VI)', { exact: true }).fill(input.meaning);
   if (input.example) {
     await dialog.getByLabel('Ví dụ (JP)', { exact: true }).fill(input.example);
+  }
+  if (input.exampleVi) {
+    await dialog.getByLabel('Dịch ví dụ', { exact: true }).fill(input.exampleVi);
   }
   await dialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
   await expect(dialog).toBeHidden();
@@ -68,6 +77,13 @@ async function goType(page: Page) {
     .getByRole('button', { name: 'Gõ từ', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: /Gõ từ/ })).toBeVisible();
+}
+
+async function goCloze(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Cloze', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Cloze/ })).toBeVisible();
 }
 
 async function addEnglishNote(
@@ -265,6 +281,37 @@ test('study: type hints and english', async ({ page }) => {
   await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await page.getByLabel('Gõ cụm từ').pressSequentially('goodmorning');
   await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+});
+
+test('study: cloze typing', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Cloze ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '旅行の準備をします。',
+    exampleVi: 'Dự định chuyến đi.',
+  });
+
+  await goCloze(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+
+  await expect(page.getByText('____')).toBeVisible();
+  await expect(page.getByText('旅行の')).toBeVisible();
+  await expect(page.getByText('Dự định chuyến đi.')).toBeVisible();
+
+  const input = page.getByLabel('Gõ đáp án cloze');
+  await input.fill('準備');
+  await input.press('Enter');
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
 });
 
 test('study: type wrong answer', async ({ page }) => {
