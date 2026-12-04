@@ -5,12 +5,12 @@ spec: ../specs/study-typing.md
 ---
 # Gõ từ — ô ký tự và gõ tự do
 
-Stopped at: planned; T1 next. Flashcard/FSRS slice is done; no typing code yet.
+Stopped at: T1 done; T2 next. Pure typing logic (wanakana, cells, grading) is committed; no typing UI yet.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Bảng romaji→kana, tách ô ja/en, khớp ô và quy đổi rating có unit test với dữ liệu cố định; chưa có UI.
 
-- [ ] **T1 — Logic gõ từ thuần + wanakana**
+- [x] **T1 — Logic gõ từ thuần + wanakana**
       Done means: `npm run verify` pass (unit test `src/lib/typing.ts`); `npm run build` pass; `junbi` → `じゅんび`, âm ghép (`kya`), `っ`, `ん` (`nn`, `n'`, `n` cuối), `-` → `ー`; tách ô ja theo reading và en theo phrase (giữ dấu cách/dấu câu); khớp ô trả trạng thái đúng/sai/đang gõ/trống; rating: không gợi ý + đúng = Good, có gợi ý = Hard, sai = Again; tự do chấp nhận expression hoặc reading.
       Touches: `package.json`, `package-lock.json`, `src/lib/typing.ts`, `src/lib/typing.test.ts`
       Reads: `docs/specs/study-typing.md`
