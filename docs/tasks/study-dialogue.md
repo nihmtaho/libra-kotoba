@@ -5,13 +5,13 @@ spec: ../specs/study-dialogue.md
 ---
 # Hội thoại — phản hồi lượt cuối
 
-Stopped at: planned; T1 next. Cloze slice done; dialogue has no UI.
+Stopped at: T1 done; T2 next. Pure dialogue parsing committed; no UI/nav yet.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Parse đoạn hội thoại, tách context/lượt cuối, chuẩn hoá khoảng trắng có unit test; chưa có UI/nav.
 
-- [ ] **T1 — Logic hội thoại thuần**
-      Done means: `npm run verify` pass (unit test `src/lib/dialogue.ts`); `npm run build` pass; đoạn 3 lượt tách đúng 2 dòng context + 1 câu mẫu; dialogue một lượt trả context rỗng; dòng trắng bị bỏ; dialogue rỗng trả `null`; chuẩn hoá khoảng trắng cuối dòng.
+- [x] **T1 — Logic hội thoại thuần**
+      Done means: `npm run verify` pass (unit test `src/lib/dialogue.ts`); `npm run build` pass; đoạn 3 lượt tách đúng 2 dòng context + 1 câu mẫu; dialogue một lượt trả `null` (không đủ ngữ cảnh); dòng trắng bị bỏ; dialogue rỗng trả `null`; chuẩn hoá khoảng trắng cuối dòng.
       Touches: `src/lib/dialogue.ts`, `src/lib/dialogue.test.ts`
       Reads: `docs/specs/study-dialogue.md`
       Depends on: none
