@@ -5,6 +5,7 @@ import { DecksView } from './features/decks/DecksView';
 import { NotesView } from './features/notes/NotesView';
 import { ClozeView } from './features/study/ClozeView';
 import { ComingSoon } from './features/study/ComingSoon';
+import { DialogueView } from './features/study/DialogueView';
 import { FlashcardsView } from './features/study/FlashcardsView';
 import { TypingView } from './features/study/TypingView';
 import {
@@ -90,7 +91,9 @@ export default function App() {
                   ? <TypingView />
                   : view === 'cloze'
                     ? <ClozeView />
-                    : <ComingSoon view={view} />}
+                    : view === 'dialogue'
+                      ? <DialogueView />
+                      : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>

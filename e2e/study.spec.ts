@@ -86,9 +86,16 @@ async function goCloze(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: /Cloze/ })).toBeVisible();
 }
 
+async function goDialogue(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Hội thoại', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Hội thoại/ })).toBeVisible();
+}
+
 async function addEnglishNote(
   page: Page,
-  input: { phrase: string; ipa: string; meaning: string },
+  input: { phrase: string; ipa: string; meaning: string; dialogue?: string },
 ) {
   await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
   const dialog = page.getByRole('dialog');
@@ -96,6 +103,9 @@ async function addEnglishNote(
   await dialog.getByLabel('Cụm từ', { exact: true }).fill(input.phrase);
   await dialog.getByLabel('IPA', { exact: true }).fill(input.ipa);
   await dialog.getByLabel('Nghĩa (VI)', { exact: true }).fill(input.meaning);
+  if (input.dialogue) {
+    await dialog.getByLabel('Đoạn hội thoại', { exact: true }).fill(input.dialogue);
+  }
   await dialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
   await expect(dialog).toBeHidden();
 }
@@ -361,6 +371,38 @@ test('study: cloze choice needs distractors', async ({ page }) => {
   await expect(
     page.getByText('Cần ít nhất 3 ghi chú cloze khác trong bộ thẻ.'),
   ).toBeVisible();
+});
+
+test('study: dialogue', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Hội thoại ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck, 'en');
+  await openNotes(page, deck);
+  await addEnglishNote(page, {
+    phrase: 'Good morning!',
+    ipa: '/ɡʊd ˈmɔːnɪŋ/',
+    meaning: 'Chào buổi sáng',
+    dialogue: "A: Good morning!\nB: Good morning! How are you?\nA: I'm fine, thanks.",
+  });
+
+  await goDialogue(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+
+  await expect(page.getByText('A: Good morning!', { exact: true })).toBeVisible();
+  await expect(page.getByText('B: Good morning! How are you?', { exact: true })).toBeVisible();
+  await expect(page.getByText("A: I'm fine, thanks.", { exact: true })).toHaveCount(0);
+
+  await page.getByLabel('Câu trả lời của bạn').fill("I'm fine, thanks.");
+  await page.getByRole('button', { name: 'Hiện lượt cuối' }).click();
+
+  await expect(page.getByText("A: I'm fine, thanks.", { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Đúng', exact: true }).click();
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
 });
 
 test('study: type wrong answer', async ({ page }) => {

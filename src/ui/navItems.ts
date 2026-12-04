@@ -14,4 +14,5 @@ export const navItems: NavItem[] = [
   { view: 'flash', label: 'Flashcard', shortLabel: 'flash', icon: 'flash' },
   { view: 'type', label: 'Gõ từ', shortLabel: 'gõ', icon: 'type' },
   { view: 'cloze', label: 'Cloze', shortLabel: 'cloze', icon: 'cloze' },
+  { view: 'dialogue', label: 'Hội thoại', shortLabel: 'thoại', icon: 'notes' },
 ];
