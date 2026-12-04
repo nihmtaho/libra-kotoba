@@ -20,7 +20,7 @@ const MEMORY_TEMPLATE: NoteTemplate = {
   back: '',
 };
 function clone(deck: DeckWithStats): DeckWithStats {
-  return { ...deck, stats: { ...deck.stats } };
+  return { ...deck, config: { ...deck.config }, stats: { ...deck.stats } };
 }
 function subtreeOf(id: number): Set<number> {
   const ids = new Set([id]);
@@ -57,6 +57,7 @@ export const memoryRepository: Repository = {
       glyph: input.glyph,
       description: input.description,
       parentId: input.parentId ?? null,
+      config: { ...input.config },
       stats: aggregateStats({
         deckId: id,
         newCount: 0,
@@ -95,6 +96,7 @@ export const memoryRepository: Repository = {
       glyph: input.glyph,
       description: input.description,
       parentId,
+      config: { ...input.config },
     };
     decks = decks.map((deck) => (deck.id === id ? updated : deck));
     return { ok: true, value: clone(updated) };
@@ -212,11 +214,11 @@ export const memoryRepository: Repository = {
     const due = deckCards
       .filter((card) => card.state !== 0 && card.due <= now)
       .sort((a, b) => a.due - b.due || a.id - b.id)
-      .slice(0, Math.max(0, DEFAULT_DECK_CONFIG.reviewsPerDay - reviewsToday));
+      .slice(0, Math.max(0, deck.config.reviewsPerDay - reviewsToday));
     const fresh = deckCards
       .filter((card) => card.state === 0)
       .sort((a, b) => a.id - b.id)
-      .slice(0, Math.max(0, DEFAULT_DECK_CONFIG.newPerDay - newToday));
+      .slice(0, Math.max(0, deck.config.newPerDay - newToday));
     const result: StudyCard[] = [];
     for (const card of [...due, ...fresh]) {
       const note = notes.find((item) => item.id === card.noteId);
@@ -237,11 +239,12 @@ export const memoryRepository: Repository = {
       return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy thẻ.' } };
     }
     try {
+      const deck = decks.find((item) => item.id === note.deckId);
       const schedule = scheduleCard(
         card,
         input.now,
         input.rating,
-        DEFAULT_DECK_CONFIG.desiredRetention,
+        deck?.config.desiredRetention ?? DEFAULT_DECK_CONFIG.desiredRetention,
       );
       const updated: CardRecord = { ...card, ...schedule };
       cards = cards.map((item) => (item.id === updated.id ? updated : item));

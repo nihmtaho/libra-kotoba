@@ -30,6 +30,7 @@ function toDeck(record: DeckRecord): DeckWithStats {
     glyph: record.glyph ?? '',
     description: record.description ?? '',
     parentId: record.parentId,
+    config: record.config,
     stats: aggregateStats({
       deckId: record.id,
       newCount: record.newCount,

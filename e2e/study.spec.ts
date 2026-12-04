@@ -104,3 +104,44 @@ test('study: review flashcard', async ({ page }) => {
 
   expect(consoleErrors).toEqual([]);
 });
+
+test('study: limits and summary', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Giới hạn ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deck);
+
+  await deckCard(page, deck).getByRole('button', { name: 'Sửa', exact: true }).click();
+  const editDialog = page.getByRole('dialog');
+  await expect(editDialog.getByRole('heading', { name: 'Sửa bộ thẻ' })).toBeVisible();
+  await editDialog.getByLabel('Thẻ mới mỗi ngày').fill('1');
+  await editDialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(editDialog).toBeHidden();
+
+  await openNotes(page, deck);
+  await addNote(page, {
+    expression: '準備',
+    reading: 'じゅんび',
+    meaning: 'Chuẩn bị',
+    example: '旅行の準備をします。',
+  });
+
+  await goFlash(page);
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 1');
+
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: /^Được / }).click();
+  await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
+  await expect(page.getByText('0 lần chấm Lại')).toBeVisible();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
+
+  await page.reload();
+  await deckCard(page, deck).getByRole('button', { name: 'Sửa', exact: true }).click();
+  const reloadedDialog = page.getByRole('dialog');
+  await expect(reloadedDialog.getByLabel('Thẻ mới mỗi ngày')).toHaveValue('1');
+  await expect(reloadedDialog.getByLabel('Tỉ lệ nhớ')).toHaveValue('0.9');
+});

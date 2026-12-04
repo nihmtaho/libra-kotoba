@@ -63,11 +63,12 @@ function toRecord(row: Record<string, SqlValue>, stats: Map<number, StatCounts>)
     glyph: row.glyph == null ? null : String(row.glyph),
     description: row.description == null ? null : String(row.description),
     parentId: row.parent_id == null ? null : Number(row.parent_id),
+    config: parseDeckConfig(row.config_json),
     ...(stats.get(id) ?? { newCount: 0, dueCount: 0, totalNotes: 0 }),
   };
 }
 
-const deckColumns = 'id, name, language, glyph, description, parent_id';
+const deckColumns = 'id, name, language, glyph, description, parent_id, config_json';
 
 function listDecks(db: Database): DeckRecord[] {
   const stats = deckStats(db);
@@ -89,14 +90,15 @@ function createDeck(db: Database, input: CreateDeckInput): DeckRecord {
   const now = Date.now();
 
   db.exec({
-    sql: `INSERT INTO decks (name, language, glyph, description, parent_id, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO decks (name, language, glyph, description, parent_id, config_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     bind: [
       input.name,
       input.language,
       input.glyph,
       input.description,
       input.parentId ?? null,
+      JSON.stringify(input.config),
       now,
       now,
     ],
@@ -141,9 +143,19 @@ function updateDeck(db: Database, deckId: number, input: UpdateDeckInput): DeckR
 
   db.exec({
     sql: `UPDATE decks
-          SET name = ?, language = ?, glyph = ?, description = ?, parent_id = ?, updated_at = ?
+          SET name = ?, language = ?, glyph = ?, description = ?, parent_id = ?,
+              config_json = ?, updated_at = ?
           WHERE id = ?`,
-    bind: [input.name, input.language, input.glyph, input.description, parentId, Date.now(), deckId],
+    bind: [
+      input.name,
+      input.language,
+      input.glyph,
+      input.description,
+      parentId,
+      JSON.stringify(input.config),
+      Date.now(),
+      deckId,
+    ],
   });
 
   const row = db.selectObject(`SELECT ${deckColumns} FROM decks WHERE id = ?`, [deckId]);

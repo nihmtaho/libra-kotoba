@@ -56,11 +56,15 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export interface GradeBarProps {
   card: StudyCard;
   now: number;
+  retention: number;
   onGrade: (rating: Grade, elapsedMs: number) => void;
 }
 
-export function GradeBar({ card, now, onGrade }: GradeBarProps) {
-  const previews = useMemo(() => previewGrades(card.card, now), [card, now]);
+export function GradeBar({ card, now, retention, onGrade }: GradeBarProps) {
+  const previews = useMemo(
+    () => previewGrades(card.card, now, retention),
+    [card, now, retention],
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

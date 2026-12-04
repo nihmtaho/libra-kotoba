@@ -1,4 +1,4 @@
-import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeckConfig, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 
 export interface DeckRecord {
   id: number;
@@ -7,6 +7,7 @@ export interface DeckRecord {
   glyph: string | null;
   description: string | null;
   parentId: number | null;
+  config: DeckConfig;
   newCount: number;
   dueCount: number;
   totalNotes: number;

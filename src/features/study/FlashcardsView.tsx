@@ -191,6 +191,7 @@ export function FlashcardsView() {
             <GradeBar
               card={current}
               now={reviewNow}
+              retention={deck.config.desiredRetention}
               onGrade={(rating, elapsedMs) => {
                 void handleGrade(rating, elapsedMs, current);
               }}

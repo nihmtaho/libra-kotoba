@@ -62,6 +62,32 @@ test('fixed-date preview yields four strictly increasing due dates', () => {
   }
 });
 
+test('retention changes the Good preview interval on a fixed date', () => {
+  const reviewed = newCard({
+    state: State.Review,
+    due: NOW,
+    stability: 10,
+    difficulty: 5,
+    elapsedDays: 10,
+    scheduledDays: 10,
+    reps: 3,
+    lastReview: NOW - 10 * DAY,
+  });
+
+  function goodDue(retention: number): number {
+    const preview = previewGrades(reviewed, NOW, retention)
+      .find((item) => item.rating === Rating.Good);
+    assert.ok(preview);
+    return preview.due;
+  }
+
+  const strict = goodDue(0.99);
+  const lenient = goodDue(0.7);
+  assert.notEqual(strict, lenient);
+  // A higher target retention asks for the next review sooner.
+  assert.ok(strict < lenient);
+});
+
 test('interval labels use Vietnamese minutes, hours, days and months', () => {
   assert.equal(formatInterval(30_000), '1 phút');
   assert.equal(formatInterval(10 * 60_000), '10 phút');

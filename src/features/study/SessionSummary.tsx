@@ -64,7 +64,7 @@ export function SessionSummary({
   return (
     <Root aria-labelledby="session-summary-title">
       <Title id="session-summary-title">Xong phiên học.</Title>
-      <Score>Đúng {correct}/{total}</Score>
+      <Score>Đúng {correct} / {total}</Score>
       <Detail>{again} lần chấm Lại</Detail>
       <Actions>
         <Button onClick={onRestart}>Học tiếp</Button>

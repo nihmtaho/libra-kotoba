@@ -7,6 +7,7 @@ export interface Deck {
   glyph: string;
   description: string;
   parentId: number | null;
+  config: DeckConfig;
 }
 
 export interface DeckStats {
@@ -54,6 +55,7 @@ export interface CreateDeckInput {
   glyph: string;
   description: string;
   parentId?: number | null;
+  config: DeckConfig;
 }
 
 export type UpdateDeckInput = CreateDeckInput;
