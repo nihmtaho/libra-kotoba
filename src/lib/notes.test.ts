@@ -4,12 +4,14 @@ import {
   applicableTemplates,
   autoCloze,
   collectMediaIds,
+  filterNotes,
   mergeFields,
   normalizeSearch,
   normalizeTags,
   noteStatus,
   parseFurigana,
 } from './notes.ts';
+import type { Note, NoteType } from '../db/types.ts';
 
 test('normalizeSearch ignores case, punctuation, spaces and full-width forms', () => {
   assert.equal(normalizeSearch('  Chuẩn, Bị！ '), 'chuẩnbị');
@@ -105,4 +107,85 @@ test('collectMediaIds keeps valid refs once and ignores text', () => {
     [3, 7],
   );
   assert.deepEqual(collectMediaIds({ expression: '準備' }), []);
+});
+
+const filterNoteType: Pick<NoteType, 'fields'> = {
+  fields: [
+    { key: 'expression', label: 'Biểu thức', kind: 'text', searchable: true },
+    { key: 'reading', label: 'Cách đọc', kind: 'text', searchable: true },
+    { key: 'meaning', label: 'Nghĩa (VI)', kind: 'text', searchable: true },
+    { key: 'furigana', label: 'Furigana', kind: 'furigana' },
+  ],
+};
+
+function filterNote(
+  id: number,
+  fields: Note['fields'],
+  tags: string[],
+  status: Note['status'],
+): Note {
+  return {
+    id,
+    deckId: 1,
+    noteTypeId: 1,
+    fields,
+    tags,
+    status,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
+
+test('filterNotes searches searchable fields and tags ignoring case and punctuation', () => {
+  const notes = [
+    filterNote(1, { expression: '準備', reading: 'じゅんび', meaning: 'Chuẩn bị', furigana: 'X' }, ['n5'], 'new'),
+    filterNote(2, { expression: '会議', reading: 'かいぎ', meaning: 'Cuộc họp', furigana: 'Y' }, ['công việc'], 'review'),
+  ];
+
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: 'CHUẨN BỊ', tag: null, status: 'all' }).map((note) => note.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: '準備。', tag: null, status: 'all' }).map((note) => note.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: 'かいぎ', tag: null, status: 'all' }).map((note) => note.id),
+    [2],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: 'công việc', tag: null, status: 'all' }).map((note) => note.id),
+    [2],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: 'x', tag: null, status: 'all' }),
+    [],
+    'non-searchable field must not match',
+  );
+});
+
+test('filterNotes applies tag and status filters together', () => {
+  const notes = [
+    filterNote(1, { expression: '準備' }, ['n5'], 'new'),
+    filterNote(2, { expression: '会議' }, ['n5'], 'review'),
+    filterNote(3, { expression: '旅行' }, ['công việc'], 'new'),
+  ];
+
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: '', tag: 'n5', status: 'all' }).map((note) => note.id),
+    [1, 2],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: '', tag: null, status: 'new' }).map((note) => note.id),
+    [1, 3],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: '', tag: 'n5', status: 'review' }).map((note) => note.id),
+    [2],
+  );
+  assert.deepEqual(
+    filterNotes(notes, filterNoteType, { query: '', tag: 'missing', status: 'all' }),
+    [],
+  );
 });

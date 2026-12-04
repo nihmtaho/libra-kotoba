@@ -1,4 +1,4 @@
-import type { NoteFields, NoteStatus } from '../db/types.ts';
+import type { Note, NoteFields, NoteStatus, NoteType } from '../db/types.ts';
 
 export interface FuriganaSegment {
   text: string;
@@ -27,6 +27,39 @@ export function normalizeTags(input: string): string[] {
   }
 
   return tags;
+}
+
+export interface NoteFilter {
+  query: string;
+  tag: string | null;
+  status: NoteStatus | 'all';
+}
+
+export function noteMatchesFilter(
+  note: Pick<Note, 'fields' | 'tags' | 'status'>,
+  noteType: Pick<NoteType, 'fields'>,
+  filter: NoteFilter,
+): boolean {
+  if (filter.tag !== null && !note.tags.includes(filter.tag)) return false;
+  if (filter.status !== 'all' && note.status !== filter.status) return false;
+
+  const query = normalizeSearch(filter.query);
+  if (!query) return true;
+
+  const text = noteType.fields
+    .filter((field) => field.searchable)
+    .map((field) => note.fields[field.key])
+    .filter((value): value is string => typeof value === 'string');
+
+  return normalizeSearch([...text, ...note.tags].join(' ')).includes(query);
+}
+
+export function filterNotes(
+  notes: readonly Note[],
+  noteType: Pick<NoteType, 'fields'>,
+  filter: NoteFilter,
+): Note[] {
+  return notes.filter((note) => noteMatchesFilter(note, noteType, filter));
 }
 
 export function autoCloze(expression: string, example: string, cloze: string): string {

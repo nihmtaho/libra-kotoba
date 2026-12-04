@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { repository } from '../db';
-import type { CreateNoteInput, Note } from '../db/types';
+import type { CreateNoteInput, Note, NoteStatus } from '../db/types';
 import { dbVersionAtom } from './decks';
 import { currentDeckIdAtom } from './ui';
 
@@ -15,6 +15,10 @@ export const noteTypesAtom = atom(async (get) => {
   get(dbVersionAtom);
   return repository.listNoteTypes();
 });
+
+export const searchQueryAtom = atom('');
+export const tagFilterAtom = atom<string | null>(null);
+export const statusFilterAtom = atom<NoteStatus | 'all'>('all');
 
 export const createNoteAtom = atom(
   null,

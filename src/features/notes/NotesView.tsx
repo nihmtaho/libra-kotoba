@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
-import type { Note, NoteFields, NoteType } from '../../db/types';
+import type { Note, NoteFields, NoteStatus, NoteType } from '../../db/types';
 import { decksAtom } from '../../state/decks';
-import { noteTypesAtom, notesAtom } from '../../state/notes';
+import {
+  noteTypesAtom,
+  notesAtom,
+  searchQueryAtom,
+  statusFilterAtom,
+  tagFilterAtom,
+} from '../../state/notes';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
+import { filterNotes } from '../../lib/notes';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { Select } from '../../ui/Field';
+import { Input, Select } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
 import { RubyText } from '../../ui/Ruby';
 import { NoteDialog } from './NoteDialog';
@@ -15,6 +22,49 @@ import { NoteDialog } from './NoteDialog';
 const DeckPicker = styled(Select)`
   width: auto;
   min-width: 180px;
+`;
+
+const Toolbar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+`;
+
+const SearchWrap = styled.div`
+  flex: 1 1 220px;
+  max-width: 320px;
+`;
+
+const StatusSelect = styled(Select)`
+  width: auto;
+  min-width: 160px;
+`;
+
+const TagRow = styled.div`
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+`;
+
+const TagButton = styled.button<{ $active: boolean }>`
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid ${({ theme, $active }) => (
+    $active ? theme.color.clayLine : theme.color.line2
+  )};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme, $active }) => (
+    $active ? theme.color.clayBg : 'transparent'
+  )};
+  color: ${({ theme, $active }) => (
+    $active ? theme.color.clayHi : theme.color.muted
+  )};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: 10px;
+  cursor: pointer;
 `;
 
 const Table = styled.table`
@@ -105,17 +155,56 @@ export function NotesView() {
   const currentDeckId = useAtomValue(currentDeckIdAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
   const setView = useSetAtom(viewAtom);
+  const query = useAtomValue(searchQueryAtom);
+  const setQuery = useSetAtom(searchQueryAtom);
+  const tagFilter = useAtomValue(tagFilterAtom);
+  const setTagFilter = useSetAtom(tagFilterAtom);
+  const statusFilter = useAtomValue(statusFilterAtom);
+  const setStatusFilter = useSetAtom(statusFilterAtom);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const deck = decks.find((item) => item.id === currentDeckId) ?? decks[0] ?? null;
+  const noteType = deck
+    ? noteTypes.find((type) => type.language === deck.language)
+    : undefined;
+
+  const visibleNotes = useMemo(
+    () => (noteType
+      ? filterNotes(notes, noteType, { query, tag: tagFilter, status: statusFilter })
+      : notes),
+    [notes, noteType, query, tagFilter, statusFilter],
+  );
+
+  const tags = useMemo(
+    () => [...new Set(notes.flatMap((note) => note.tags))].sort(),
+    [notes],
+  );
 
   useEffect(() => {
     if (deck && currentDeckId !== deck.id) setCurrentDeck(deck.id);
   }, [currentDeckId, deck, setCurrentDeck]);
 
-  const noteType = deck
-    ? noteTypes.find((type) => type.language === deck.language)
-    : undefined;
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName;
+      if (
+        tagName === 'INPUT'
+        || tagName === 'TEXTAREA'
+        || tagName === 'SELECT'
+        || target?.isContentEditable
+      ) {
+        return;
+      }
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   if (!deck) {
     return (
@@ -154,8 +243,53 @@ export function NotesView() {
         }
       />
 
-      {notes.length === 0 ? (
-        <EmptyState title="Chưa có ghi chú." description="Thêm một thẻ mới." />
+      {noteType ? (
+        <Toolbar>
+          <SearchWrap>
+            <Input
+              ref={searchRef}
+              aria-label="Tìm ghi chú"
+              placeholder="Tìm ghi chú…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </SearchWrap>
+          <StatusSelect
+            aria-label="Trạng thái"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as NoteStatus | 'all')}
+          >
+            <option value="all">Tất cả trạng thái</option>
+            <option value="new">Mới</option>
+            <option value="learning">Đang học</option>
+            <option value="review">Ôn tập</option>
+            <option value="relearning">Học lại</option>
+          </StatusSelect>
+          {tags.length > 0 ? (
+            <TagRow>
+              {tags.map((tag) => (
+                <TagButton
+                  key={tag}
+                  type="button"
+                  aria-label={`Lọc theo tag ${tag}`}
+                  aria-pressed={tagFilter === tag}
+                  $active={tagFilter === tag}
+                  onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+                >
+                  #{tag}
+                </TagButton>
+              ))}
+            </TagRow>
+          ) : null}
+        </Toolbar>
+      ) : null}
+
+      {visibleNotes.length === 0 ? (
+        notes.length === 0 ? (
+          <EmptyState title="Chưa có ghi chú." description="Thêm một thẻ mới." />
+        ) : (
+          <EmptyState title="Không có ghi chú nào khớp." />
+        )
       ) : noteType ? (
         <Table>
           <thead>
@@ -166,7 +300,7 @@ export function NotesView() {
             </tr>
           </thead>
           <tbody>
-            {notes.map((note) => (
+            {visibleNotes.map((note) => (
               <NoteRow key={note.id} note={note} noteType={noteType} />
             ))}
           </tbody>
