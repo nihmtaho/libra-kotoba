@@ -22,7 +22,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "styled-components": "^6.6.0",
-    "ts-fsrs": "^5.4.2"
+    "ts-fsrs": "^5.4.2",
+    "wanakana": "^5.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
