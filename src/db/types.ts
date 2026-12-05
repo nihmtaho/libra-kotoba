@@ -173,3 +173,76 @@ export interface ReviewCardInput {
   now: number;
   elapsedMs: number;
 }
+
+// Raw table rows, snake_case, so a restore can insert them unchanged.
+export interface BackupDeck {
+  id: number;
+  name: string;
+  language: string;
+  glyph: string | null;
+  description: string | null;
+  parent_id: number | null;
+  config_json: string | null;
+  created_at: number | null;
+  updated_at: number | null;
+}
+
+export interface BackupNoteType {
+  id: number;
+  name: string | null;
+  language: string | null;
+  fields_json: string | null;
+  templates_json: string | null;
+}
+
+export interface BackupNote {
+  id: number;
+  deck_id: number | null;
+  note_type_id: number | null;
+  fields_json: string;
+  tags: string | null;
+  created_at: number | null;
+  updated_at: number | null;
+}
+
+export interface BackupCard {
+  id: number;
+  note_id: number | null;
+  template_idx: number | null;
+  due: number | null;
+  stability: number | null;
+  difficulty: number | null;
+  reps: number | null;
+  lapses: number | null;
+  state: number | null;
+  last_review: number | null;
+}
+
+export interface BackupReviewLog {
+  id: number;
+  card_id: number | null;
+  mode: string | null;
+  rating: number | null;
+  reviewed_at: number | null;
+  elapsed_ms: number | null;
+}
+
+export interface BackupMedia {
+  id: number;
+  filename: string | null;
+  mime: string | null;
+  data: string;
+}
+
+export interface BackupData {
+  format: 'kotoba-backup';
+  version: 1;
+  schemaVersion: number;
+  exportedAt: number;
+  decks: BackupDeck[];
+  noteTypes: BackupNoteType[];
+  notes: BackupNote[];
+  cards: BackupCard[];
+  reviewLogs: BackupReviewLog[];
+  media: BackupMedia[];
+}
