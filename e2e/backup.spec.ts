@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+function deckLink(page: Page, name: string) {
+  return page.getByRole('button', { name: `Mở ghi chú: ${name}` });
+}
+
+async function createDeck(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên bộ thẻ').fill(name);
+  await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(deckLink(page, name)).toBeVisible();
+}
+
+async function openNotes(page: Page, deck: string) {
+  await deckLink(page, deck).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Ghi chú/ })).toBeVisible();
+}
+
+async function goDecks(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Bộ thẻ', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+}
+
+test('backup: export and restore', async ({ page }, testInfo) => {
+  const stamp = Date.now().toString(36);
+  const firstDeck = `Sao lưu ${stamp}`;
+  const secondDeck = `Tạm ${stamp}`;
+  const expression = '準備';
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+    'base64',
+  );
+
+  await page.goto('/');
+  await createDeck(page, firstDeck);
+  await openNotes(page, firstDeck);
+
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  const noteDialog = page.getByRole('dialog');
+  await expect(noteDialog.getByRole('heading', { name: 'Ghi chú mới' })).toBeVisible();
+  await noteDialog.getByLabel('Biểu thức', { exact: true }).fill(expression);
+  await noteDialog.getByLabel('Cách đọc', { exact: true }).fill('じゅんび');
+  await noteDialog.getByLabel('Nghĩa (VI)', { exact: true }).fill('Chuẩn bị');
+  await noteDialog.getByLabel('Chọn ảnh').setInputFiles({
+    name: 'anh.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(noteDialog.getByRole('img', { name: `Minh hoạ cho ${expression}` })).toBeVisible();
+  await noteDialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await expect(noteDialog).toBeHidden();
+
+  await goDecks(page);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Sao lưu dữ liệu' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^kotoba-\d{4}-\d{2}-\d{2}\.json\.gz$/);
+  const backupPath = testInfo.outputPath('backup.json.gz');
+  await download.saveAs(backupPath);
+
+  await createDeck(page, secondDeck);
+  await expect(deckLink(page, secondDeck)).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles(backupPath);
+  const restoreDialog = page.getByRole('dialog');
+  await expect(restoreDialog.getByRole('heading', { name: 'Khôi phục dữ liệu?' })).toBeVisible();
+
+  const reloaded = page.waitForEvent('load');
+  await restoreDialog.getByRole('button', { name: 'Khôi phục' }).click();
+  await reloaded;
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+
+  await expect(deckLink(page, firstDeck)).toBeVisible();
+  await expect(deckLink(page, secondDeck)).toHaveCount(0);
+
+  await openNotes(page, firstDeck);
+  await page.getByRole('button', { name: `Sửa ${expression}` }).click();
+  const edit = page.getByRole('dialog');
+  await expect(edit.getByRole('img', { name: `Minh hoạ cho ${expression}` })).toBeVisible();
+  await edit.getByRole('button', { name: 'Huỷ' }).click();
+  await expect(edit).toBeHidden();
+});

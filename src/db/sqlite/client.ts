@@ -1,6 +1,6 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -106,6 +106,26 @@ export class SqliteRepository implements Repository {
 
   async getMedia(id: number): Promise<MediaRecord | null> {
     return this.request<MediaRecord | null>({ type: 'getMedia', mediaId: id });
+  }
+
+  async exportBackup(): Promise<BackupData> {
+    return this.request<BackupData>({ type: 'exportBackup' });
+  }
+
+  async restoreBackup(data: BackupData): Promise<Result<void>> {
+    return this.write(async () => {
+      await this.request<null>({ type: 'restoreBackup', data });
+    });
+  }
+
+  async getMeta(key: string): Promise<string | null> {
+    return this.request<string | null>({ type: 'getMeta', key });
+  }
+
+  async setMeta(key: string, value: string): Promise<Result<void>> {
+    return this.write(async () => {
+      await this.request<null>({ type: 'setMeta', key, value });
+    });
   }
 
   reset(): void {

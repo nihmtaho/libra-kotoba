@@ -8,6 +8,7 @@ import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
+import { DataSection } from '../data/DataSection';
 import { DeckCard } from './DeckCard';
 import type { QuickStudyOwner } from './DeckCard';
 import { DeckDialog } from './DeckDialog';
@@ -126,6 +127,8 @@ export function DecksView() {
           </Grid>
         )}
       </Section>
+
+      <DataSection />
 
       {formOpen ? (
         <DeckDialog

@@ -4,8 +4,9 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
+import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../../lib/backup';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
 import { parseDeckConfig, scheduleCard, startOfDay } from '../../lib/srs';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
@@ -742,6 +743,205 @@ function getMedia(db: Database, mediaId: number): MediaRecord | null {
   };
 }
 
+function textOrNull(value: SqlValue): string | null {
+  return value == null ? null : String(value);
+}
+
+function numberOrNull(value: SqlValue): number | null {
+  return value == null ? null : Number(value);
+}
+
+function blobBytes(value: SqlValue): Uint8Array {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  return new Uint8Array(0);
+}
+
+function exportBackup(db: Database): BackupData {
+  const decks = db.selectObjects(
+    `SELECT id, name, language, glyph, description, parent_id, config_json, created_at, updated_at
+     FROM decks ORDER BY id`,
+  ).map((row) => ({
+    id: Number(row.id),
+    name: String(row.name ?? ''),
+    language: String(row.language ?? 'ja'),
+    glyph: textOrNull(row.glyph),
+    description: textOrNull(row.description),
+    parent_id: numberOrNull(row.parent_id),
+    config_json: textOrNull(row.config_json),
+    created_at: numberOrNull(row.created_at),
+    updated_at: numberOrNull(row.updated_at),
+  }));
+
+  const noteTypes = db.selectObjects(
+    'SELECT id, name, language, fields_json, templates_json FROM note_types ORDER BY id',
+  ).map((row) => ({
+    id: Number(row.id),
+    name: textOrNull(row.name),
+    language: textOrNull(row.language),
+    fields_json: textOrNull(row.fields_json),
+    templates_json: textOrNull(row.templates_json),
+  }));
+
+  const notes = db.selectObjects(
+    `SELECT id, deck_id, note_type_id, fields_json, tags, created_at, updated_at
+     FROM notes ORDER BY id`,
+  ).map((row) => ({
+    id: Number(row.id),
+    deck_id: numberOrNull(row.deck_id),
+    note_type_id: numberOrNull(row.note_type_id),
+    fields_json: String(row.fields_json ?? '{}'),
+    tags: textOrNull(row.tags),
+    created_at: numberOrNull(row.created_at),
+    updated_at: numberOrNull(row.updated_at),
+  }));
+
+  const cards = db.selectObjects(
+    `SELECT id, note_id, template_idx, due, stability, difficulty,
+            elapsed_days, scheduled_days, reps, lapses, state, last_review
+     FROM cards ORDER BY id`,
+  ).map((row) => ({
+    id: Number(row.id),
+    note_id: numberOrNull(row.note_id),
+    template_idx: numberOrNull(row.template_idx),
+    due: numberOrNull(row.due),
+    stability: numberOrNull(row.stability),
+    difficulty: numberOrNull(row.difficulty),
+    elapsed_days: numberOrNull(row.elapsed_days),
+    scheduled_days: numberOrNull(row.scheduled_days),
+    reps: numberOrNull(row.reps),
+    lapses: numberOrNull(row.lapses),
+    state: numberOrNull(row.state),
+    last_review: numberOrNull(row.last_review),
+  }));
+
+  const reviewLogs = db.selectObjects(
+    'SELECT id, card_id, mode, rating, reviewed_at, elapsed_ms FROM review_logs ORDER BY id',
+  ).map((row) => ({
+    id: Number(row.id),
+    card_id: numberOrNull(row.card_id),
+    mode: textOrNull(row.mode),
+    rating: numberOrNull(row.rating),
+    reviewed_at: numberOrNull(row.reviewed_at),
+    elapsed_ms: numberOrNull(row.elapsed_ms),
+  }));
+
+  const media = db.selectObjects(
+    'SELECT id, filename, mime, data FROM media ORDER BY id',
+  ).map((row) => ({
+    id: Number(row.id),
+    filename: textOrNull(row.filename),
+    mime: textOrNull(row.mime),
+    data: bytesToBase64(blobBytes(row.data)),
+  }));
+
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    exportedAt: Date.now(),
+    decks,
+    noteTypes,
+    notes,
+    cards,
+    reviewLogs,
+    media,
+  };
+}
+
+function restoreBackup(db: Database, data: BackupData): void {
+  const backup = validateBackup(data);
+  if (!backup) throw new Error('Tệp sao lưu không hợp lệ hoặc khác phiên bản.');
+
+  db.exec('BEGIN');
+  try {
+    // Defer FK checks so a deck may reference a parent inserted later in the same transaction.
+    db.exec('PRAGMA defer_foreign_keys = ON');
+    for (const table of ['media', 'review_logs', 'cards', 'notes', 'note_types', 'decks']) {
+      db.exec(`DELETE FROM ${table}`);
+    }
+
+    for (const row of backup.decks) {
+      db.exec({
+        sql: `INSERT INTO decks
+                (id, name, language, glyph, description, parent_id, config_json, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        bind: [
+          row.id, row.name, row.language, row.glyph, row.description,
+          row.parent_id, row.config_json, row.created_at, row.updated_at,
+        ],
+      });
+    }
+    for (const row of backup.noteTypes) {
+      db.exec({
+        sql: `INSERT INTO note_types (id, name, language, fields_json, templates_json)
+              VALUES (?, ?, ?, ?, ?)`,
+        bind: [row.id, row.name, row.language, row.fields_json, row.templates_json],
+      });
+    }
+    for (const row of backup.notes) {
+      db.exec({
+        sql: `INSERT INTO notes
+                (id, deck_id, note_type_id, fields_json, tags, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        bind: [
+          row.id, row.deck_id, row.note_type_id, row.fields_json,
+          row.tags, row.created_at, row.updated_at,
+        ],
+      });
+    }
+    for (const row of backup.cards) {
+      db.exec({
+        sql: `INSERT INTO cards
+                (id, note_id, template_idx, due, stability, difficulty,
+                 elapsed_days, scheduled_days, reps, lapses, state, last_review)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        bind: [
+          row.id, row.note_id, row.template_idx, row.due, row.stability,
+          row.difficulty, row.elapsed_days, row.scheduled_days,
+          row.reps, row.lapses, row.state, row.last_review,
+        ],
+      });
+    }
+    for (const row of backup.reviewLogs) {
+      db.exec({
+        sql: `INSERT INTO review_logs (id, card_id, mode, rating, reviewed_at, elapsed_ms)
+              VALUES (?, ?, ?, ?, ?, ?)`,
+        bind: [row.id, row.card_id, row.mode, row.rating, row.reviewed_at, row.elapsed_ms],
+      });
+    }
+    for (const row of backup.media) {
+      db.exec({
+        sql: 'INSERT INTO media (id, filename, mime, data) VALUES (?, ?, ?, ?)',
+        bind: [row.id, row.filename, row.mime, base64ToBytes(row.data)],
+      });
+    }
+
+    db.exec({
+      sql: `INSERT INTO meta (key, value) VALUES ('last_backup_at', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      bind: [String(Date.now())],
+    });
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function getMeta(db: Database, key: string): string | null {
+  const row = db.selectObject('SELECT value FROM meta WHERE key = ?', [key]);
+  return row ? textOrNull(row.value) : null;
+}
+
+function setMeta(db: Database, key: string, value: string): void {
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES (?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [key, value],
+  });
+}
+
 function serializeError(error: unknown): AppError {
   return {
     code: 'DB_UNAVAILABLE',
@@ -817,6 +1017,20 @@ async function handle(request: WorkerRequest): Promise<void> {
       }
       case 'libraryTotals':
         respond({ id: request.id, ok: true, data: libraryTotals(db) });
+        break;
+      case 'exportBackup':
+        respond({ id: request.id, ok: true, data: exportBackup(db) });
+        break;
+      case 'restoreBackup':
+        restoreBackup(db, request.data);
+        respond({ id: request.id, ok: true, data: null });
+        break;
+      case 'getMeta':
+        respond({ id: request.id, ok: true, data: getMeta(db, request.key) });
+        break;
+      case 'setMeta':
+        setMeta(db, request.key, request.value);
+        respond({ id: request.id, ok: true, data: null });
         break;
     }
   } catch (error) {

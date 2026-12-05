@@ -1,4 +1,4 @@
-import type { AppError, CardRecord, CreateDeckInput, CreateNoteInput, DeckConfig, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeckConfig, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 
 export interface DeckRecord {
   id: number;
@@ -27,10 +27,14 @@ export type WorkerRequestPayload =
   | { type: 'reviewCard'; input: ReviewCardInput }
   | { type: 'putMedia'; input: PutMediaInput }
   | { type: 'getMedia'; mediaId: number }
-  | { type: 'libraryTotals' };
+  | { type: 'libraryTotals' }
+  | { type: 'exportBackup' }
+  | { type: 'restoreBackup'; data: BackupData }
+  | { type: 'getMeta'; key: string }
+  | { type: 'setMeta'; key: string; value: string };
 
 export type WorkerRequest = WorkerRequestPayload & { id: number };
 
 export type WorkerResponse =
-  | { id: number; ok: true; data: DeckRecord | DeckRecord[] | LibraryTotals | NoteType[] | Note | Note[] | MediaRecord | StudyCard[] | CardRecord | null }
+  | { id: number; ok: true; data: BackupData | DeckRecord | DeckRecord[] | LibraryTotals | NoteType[] | Note | Note[] | MediaRecord | StudyCard[] | CardRecord | string | null }
   | { id: number; ok: false; error: AppError };

@@ -212,6 +212,8 @@ export interface BackupCard {
   due: number | null;
   stability: number | null;
   difficulty: number | null;
+  elapsed_days: number | null;
+  scheduled_days: number | null;
   reps: number | null;
   lapses: number | null;
   state: number | null;

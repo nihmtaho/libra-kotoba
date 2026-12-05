@@ -1,8 +1,9 @@
 import type { Repository } from './repository';
 import { aggregateStats, DECK_HAS_NOTES_MESSAGE } from './types';
-import type { CardRecord, DeckWithStats, MediaRecord, Note, NoteTemplate, ReviewCardInput, StudyCard, UpdateNoteInput } from './types';
-import { collectMediaIds, mergeFields, removedMediaIds } from '../lib/notes';
-import { DEFAULT_DECK_CONFIG, scheduleCard, startOfDay } from '../lib/srs';
+import type { BackupData, CardRecord, DeckWithStats, MediaRecord, Note, NoteFields, NoteTemplate, ReviewCardInput, StudyCard, UpdateNoteInput } from './types';
+import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../lib/backup';
+import { collectMediaIds, mergeFields, noteStatus, removedMediaIds } from '../lib/notes';
+import { DEFAULT_DECK_CONFIG, parseDeckConfig, scheduleCard, startOfDay } from '../lib/srs';
 let decks: DeckWithStats[] = [];
 let notes: Note[] = [];
 let cards: CardRecord[] = [];
@@ -12,6 +13,7 @@ let nextId = 1;
 let nextNoteId = 1;
 let nextCardId = 1;
 let nextMediaId = 1;
+const meta = new Map<string, string>();
 const MEMORY_TEMPLATE: NoteTemplate = {
   key: 'memory',
   name: 'Thẻ',
@@ -21,6 +23,38 @@ const MEMORY_TEMPLATE: NoteTemplate = {
 };
 function clone(deck: DeckWithStats): DeckWithStats {
   return { ...deck, config: { ...deck.config }, stats: { ...deck.stats } };
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function parseStoredFields(value: string): NoteFields {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return {};
+  }
+  if (!isRecord(raw)) return {};
+  const fields: NoteFields = {};
+  for (const [key, item] of Object.entries(raw)) {
+    if (typeof item === 'string') fields[key] = item;
+    else if (isRecord(item) && typeof item.mediaId === 'number') {
+      fields[key] = { mediaId: item.mediaId };
+    }
+  }
+  return fields;
+}
+function parseStoredTags(value: string | null): string[] {
+  if (value === null) return [];
+  try {
+    const raw: unknown = JSON.parse(value);
+    return Array.isArray(raw) ? raw.filter((tag): tag is string => typeof tag === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function nextAfter(ids: number[]): number {
+  return ids.reduce((max, id) => Math.max(max, id), 0) + 1;
 }
 function subtreeOf(id: number): Set<number> {
   const ids = new Set([id]);
@@ -279,5 +313,163 @@ export const memoryRepository: Repository = {
   async getMedia(id) {
     const record = media.get(id);
     return record ? { ...record, bytes: record.bytes.slice(0) } : null;
+  },
+  async exportBackup() {
+    return {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt: Date.now(),
+      decks: decks.map((deck) => ({
+        id: deck.id,
+        name: deck.name,
+        language: deck.language,
+        glyph: deck.glyph,
+        description: deck.description,
+        parent_id: deck.parentId,
+        config_json: JSON.stringify(deck.config),
+        created_at: null,
+        updated_at: null,
+      })),
+      noteTypes: [],
+      notes: notes.map((note) => ({
+        id: note.id,
+        deck_id: note.deckId,
+        note_type_id: note.noteTypeId,
+        fields_json: JSON.stringify(note.fields),
+        tags: JSON.stringify(note.tags),
+        created_at: note.createdAt,
+        updated_at: note.updatedAt,
+      })),
+      cards: cards.map((card) => ({
+        id: card.id,
+        note_id: card.noteId,
+        template_idx: card.templateIdx,
+        due: card.due,
+        stability: card.stability,
+        difficulty: card.difficulty,
+        elapsed_days: card.elapsedDays,
+        scheduled_days: card.scheduledDays,
+        reps: card.reps,
+        lapses: card.lapses,
+        state: card.state,
+        last_review: card.lastReview,
+      })),
+      reviewLogs: reviewLogs.map((log, index) => ({
+        id: index + 1,
+        card_id: log.cardId,
+        mode: null,
+        rating: null,
+        reviewed_at: log.reviewedAt,
+        elapsed_ms: null,
+      })),
+      media: [...media.values()]
+        .sort((left, right) => left.id - right.id)
+        .map((record) => ({
+          id: record.id,
+          filename: record.filename,
+          mime: record.mime,
+          data: bytesToBase64(new Uint8Array(record.bytes)),
+        })),
+    } satisfies BackupData;
+  },
+  async restoreBackup(data) {
+    const backup = validateBackup(data);
+    if (!backup) {
+      return {
+        ok: false,
+        error: { code: 'DB_UNAVAILABLE', message: 'Tệp sao lưu không hợp lệ hoặc khác phiên bản.' },
+      };
+    }
+    try {
+      const states = new Map<number, number[]>();
+      for (const card of backup.cards) {
+        if (card.note_id === null) continue;
+        const list = states.get(card.note_id) ?? [];
+        if (card.state !== null) list.push(card.state);
+        states.set(card.note_id, list);
+      }
+
+      decks = backup.decks.map((row) => ({
+        id: row.id,
+        name: row.name,
+        language: row.language === 'en' ? 'en' : 'ja',
+        glyph: row.glyph ?? '',
+        description: row.description ?? '',
+        parentId: row.parent_id,
+        config: parseDeckConfig(row.config_json),
+        stats: aggregateStats({
+          deckId: row.id,
+          newCount: 0,
+          dueCount: 0,
+          totalNotes: 0,
+        }),
+      }));
+      notes = backup.notes.map((row) => ({
+        id: row.id,
+        deckId: row.deck_id ?? 0,
+        noteTypeId: row.note_type_id ?? 0,
+        fields: parseStoredFields(row.fields_json),
+        tags: parseStoredTags(row.tags),
+        status: noteStatus(states.get(row.id) ?? []),
+        createdAt: row.created_at ?? 0,
+        updatedAt: row.updated_at ?? 0,
+      }));
+      cards = backup.cards.map((row) => ({
+        id: row.id,
+        noteId: row.note_id ?? 0,
+        templateIdx: row.template_idx ?? 0,
+        due: row.due ?? 0,
+        stability: row.stability ?? 0,
+        difficulty: row.difficulty ?? 0,
+        elapsedDays: row.elapsed_days ?? 0,
+        scheduledDays: row.scheduled_days ?? 0,
+        reps: row.reps ?? 0,
+        lapses: row.lapses ?? 0,
+        state: row.state ?? 0,
+        lastReview: row.last_review,
+      }));
+
+      const noteDeck = new Map(notes.map((note) => [note.id, note.deckId]));
+      const cardNote = new Map(cards.map((card) => [card.id, card.noteId]));
+      reviewLogs = backup.reviewLogs.flatMap((row) => {
+        const noteId = row.card_id === null ? undefined : cardNote.get(row.card_id);
+        const deckId = noteId === undefined ? undefined : noteDeck.get(noteId);
+        if (row.reviewed_at === null || deckId === undefined || row.card_id === null) return [];
+        return [{ cardId: row.card_id, deckId, reviewedAt: row.reviewed_at }];
+      });
+
+      media = new Map(backup.media.map((row) => {
+        const bytes = new Uint8Array(base64ToBytes(row.data));
+        return [row.id, {
+          id: row.id,
+          filename: row.filename ?? '',
+          mime: row.mime ?? '',
+          bytes: bytes.buffer,
+        }];
+      }));
+
+      nextId = nextAfter(decks.map((deck) => deck.id));
+      nextNoteId = nextAfter(notes.map((note) => note.id));
+      nextCardId = nextAfter(cards.map((card) => card.id));
+      nextMediaId = nextAfter([...media.keys()]);
+      meta.set('last_backup_at', String(Date.now()));
+      return { ok: true, value: undefined };
+    } catch (error) {
+      return {
+        ok: false,
+        error: {
+          code: 'DB_UNAVAILABLE',
+          message: error instanceof Error ? error.message : 'Không khôi phục được dữ liệu.',
+        },
+      };
+    }
+  },
+  async getMeta(key) {
+    return meta.get(key) ?? null;
+  },
+  async setMeta(key, value) {
+    meta.set(key, value);
+    return { ok: true, value: undefined };
   },
 };

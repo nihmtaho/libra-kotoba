@@ -53,6 +53,8 @@ function sample(): BackupData {
       due: NOW,
       stability: 0,
       difficulty: 0,
+      elapsed_days: 0,
+      scheduled_days: 0,
       reps: 0,
       lapses: 0,
       state: 0,

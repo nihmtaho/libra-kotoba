@@ -1,4 +1,4 @@
-import type { CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from './types';
+import type { BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from './types';
 
 export interface Repository {
   listDecks(): Promise<DeckWithStats[]>;
@@ -15,4 +15,8 @@ export interface Repository {
   reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>>;
   putMedia(input: PutMediaInput): Promise<MediaRecord>;
   getMedia(id: number): Promise<MediaRecord | null>;
+  exportBackup(): Promise<BackupData>;
+  restoreBackup(data: BackupData): Promise<Result<void>>;
+  getMeta(key: string): Promise<string | null>;
+  setMeta(key: string, value: string): Promise<Result<void>>;
 }
