@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { Note, NoteFields, NoteStatus, NoteType } from '../../db/types';
-import { decksAtom } from '../../state/decks';
+import { repository } from '../../db';
+import { dbVersionAtom, decksAtom } from '../../state/decks';
 import {
   noteTypesAtom,
   notesAtom,
@@ -11,10 +13,11 @@ import {
   tagFilterAtom,
 } from '../../state/notes';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
+import { deckToJson, mapCsvRows, notesToCsv, parseCsv } from '../../lib/deck-io';
 import { filterNotes } from '../../lib/notes';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { Input, Select } from '../../ui/Field';
+import { ErrorText, Input, Select } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
 import { RubyText } from '../../ui/Ruby';
 import { NoteDialog } from './NoteDialog';
@@ -130,6 +133,17 @@ function text(fields: NoteFields, key: string | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
+function downloadText(name: string, content: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function NoteRow({
   note,
   noteType,
@@ -191,6 +205,7 @@ export function NotesView() {
   const currentDeckId = useAtomValue(currentDeckIdAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
   const setView = useSetAtom(viewAtom);
+  const setDbVersion = useSetAtom(dbVersionAtom);
   const query = useAtomValue(searchQueryAtom);
   const setQuery = useSetAtom(searchQueryAtom);
   const tagFilter = useAtomValue(tagFilterAtom);
@@ -203,7 +218,9 @@ export function NotesView() {
     note: Note;
     expression: string;
   } | null>(null);
+  const [ioError, setIoError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   const deck = decks.find((item) => item.id === currentDeckId) ?? decks[0] ?? null;
   const noteType = deck
@@ -221,6 +238,48 @@ export function NotesView() {
     () => [...new Set(notes.flatMap((note) => note.tags))].sort(),
     [notes],
   );
+
+  function exportJson() {
+    if (!deck) return;
+    setIoError(null);
+    downloadText(
+      `${deck.name}.json`,
+      JSON.stringify(deckToJson(deck, notes), null, 2),
+      'application/json',
+    );
+  }
+
+  function exportCsv() {
+    if (!deck || !noteType) return;
+    setIoError(null);
+    downloadText(`${deck.name}.csv`, notesToCsv(noteType, notes), 'text/csv;charset=utf-8');
+  }
+
+  async function importCsv(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !deck || !noteType) return;
+    setIoError(null);
+    try {
+      const mapped = mapCsvRows(parseCsv(await file.text()), noteType);
+      if ('error' in mapped) {
+        setIoError(mapped.error);
+        return;
+      }
+      if (mapped.errors.length > 0) {
+        setIoError(`Dòng lỗi: ${mapped.errors.join(', ')}`);
+        return;
+      }
+      const result = await repository.importNotes(deck.id, mapped.notes);
+      if (!result.ok) {
+        setIoError(result.error.message);
+        return;
+      }
+      setDbVersion((version) => version + 1);
+    } catch (failure) {
+      setIoError(failure instanceof Error ? failure.message : 'Không nhập được CSV.');
+    }
+  }
 
   useEffect(() => {
     if (deck && currentDeckId !== deck.id) setCurrentDeck(deck.id);
@@ -280,9 +339,32 @@ export function NotesView() {
             <Button onClick={() => setDialogOpen(true)} disabled={!noteType}>
               Thêm ghi chú
             </Button>
+            <Button variant="secondary" onClick={exportJson}>
+              Xuất JSON
+            </Button>
+            <Button variant="secondary" onClick={exportCsv} disabled={!noteType}>
+              Xuất CSV
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => csvInputRef.current?.click()}
+              disabled={!noteType}
+            >
+              Nhập CSV
+            </Button>
           </>
         }
       />
+
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        aria-label="Tệp CSV"
+        hidden
+        onChange={importCsv}
+      />
+      {ioError ? <ErrorText role="alert">{ioError}</ErrorText> : null}
 
       {noteType ? (
         <Toolbar>

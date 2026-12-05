@@ -4,11 +4,12 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../../lib/backup';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
-import { parseDeckConfig, scheduleCard, startOfDay } from '../../lib/srs';
+import { parseDeckConfig, DEFAULT_DECK_CONFIG, scheduleCard, startOfDay } from '../../lib/srs';
+import type { DeckJson } from '../../lib/deck-io';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
 interface InitConfig {
@@ -547,69 +548,154 @@ function applyAutoCloze(definitions: NoteField[], fields: NoteFields): void {
   );
 }
 
+interface NoteTypeInfo {
+  id: number;
+  language: Language;
+  definitions: NoteField[];
+  templates: NoteTemplate[];
+}
+
+function loadNoteType(db: Database, noteTypeId: number): NoteTypeInfo {
+  const row = db.selectObject(
+    'SELECT id, language, fields_json, templates_json FROM note_types WHERE id = ?',
+    [noteTypeId],
+  );
+  if (!row) throw new Error('Không tìm thấy kiểu ghi chú.');
+  return {
+    id: Number(row.id),
+    language: toLanguage(row.language),
+    definitions: parseNoteFieldList(row.fields_json),
+    templates: parseNoteTemplateList(row.templates_json),
+  };
+}
+
+function noteTypeForLanguage(db: Database, language: Language): NoteTypeInfo {
+  const row = db.selectObject(
+    'SELECT id FROM note_types WHERE language = ? ORDER BY id LIMIT 1',
+    [language],
+  );
+  if (!row) throw new Error('Không tìm thấy kiểu ghi chú cho ngôn ngữ bộ thẻ.');
+  return loadNoteType(db, Number(row.id));
+}
+
+function insertNoteWithCards(
+  db: Database,
+  deckId: number,
+  noteType: NoteTypeInfo,
+  input: ImportNote,
+  now: number,
+): { id: number; fields: NoteFields; tags: string[] } {
+  const fields = normalizeFields(input.fields);
+  applyAutoCloze(noteType.definitions, fields);
+
+  const templateIndexes = applicableTemplates(fields, noteType.templates);
+  const tags = normalizeTags(input.tags.join(','));
+
+  db.exec({
+    sql: `INSERT INTO notes (deck_id, note_type_id, fields_json, tags, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+    bind: [
+      deckId,
+      noteType.id,
+      JSON.stringify(fields),
+      JSON.stringify(tags),
+      now,
+      now,
+    ],
+  });
+  const noteId = Number(db.selectValue('SELECT last_insert_rowid()'));
+
+  for (const templateIdx of templateIndexes) {
+    db.exec({
+      sql: `INSERT INTO cards (note_id, template_idx, due, reps, lapses, state)
+            VALUES (?, ?, ?, 0, 0, 0)`,
+      bind: [noteId, templateIdx, now],
+    });
+  }
+
+  return { id: noteId, fields, tags };
+}
+
 function createNote(db: Database, input: CreateNoteInput): Note {
   const deck = db.selectObject('SELECT language FROM decks WHERE id = ?', [input.deckId]);
   if (!deck) throw new Error('Không tìm thấy bộ thẻ.');
 
-  const typeRow = db.selectObject(
-    'SELECT language, fields_json, templates_json FROM note_types WHERE id = ?',
-    [input.noteTypeId],
-  );
-  if (!typeRow) throw new Error('Không tìm thấy kiểu ghi chú.');
-  if (toLanguage(typeRow.language) !== toLanguage(deck.language)) {
+  const noteType = loadNoteType(db, input.noteTypeId);
+  if (noteType.language !== toLanguage(deck.language)) {
     throw new Error('Kiểu ghi chú không khớp ngôn ngữ bộ thẻ.');
   }
 
-  const fields = normalizeFields(input.fields);
-  const definitions = parseNoteFieldList(typeRow.fields_json);
-  applyAutoCloze(definitions, fields);
-
-  const templates = parseNoteTemplateList(typeRow.templates_json);
-  const templateIndexes = applicableTemplates(fields, templates);
-  const tags = normalizeTags(input.tags.join(','));
   const now = Date.now();
-
-  let noteId = 0;
   db.exec('BEGIN');
   try {
-    db.exec({
-      sql: `INSERT INTO notes (deck_id, note_type_id, fields_json, tags, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)`,
-      bind: [
-        input.deckId,
-        input.noteTypeId,
-        JSON.stringify(fields),
-        JSON.stringify(tags),
-        now,
-        now,
-      ],
-    });
-    noteId = Number(db.selectValue('SELECT last_insert_rowid()'));
-
-    for (const templateIdx of templateIndexes) {
-      db.exec({
-        sql: `INSERT INTO cards (note_id, template_idx, due, reps, lapses, state)
-              VALUES (?, ?, ?, 0, 0, 0)`,
-        bind: [noteId, templateIdx, now],
-      });
-    }
-
+    const inserted = insertNoteWithCards(db, input.deckId, noteType, input, now);
     db.exec('COMMIT');
+    return {
+      id: inserted.id,
+      deckId: input.deckId,
+      noteTypeId: noteType.id,
+      fields: inserted.fields,
+      tags: inserted.tags,
+      status: 'new',
+      createdAt: now,
+      updatedAt: now,
+    };
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
   }
+}
 
-  return {
-    id: noteId,
-    deckId: input.deckId,
-    noteTypeId: input.noteTypeId,
-    fields,
-    tags,
-    status: 'new',
-    createdAt: now,
-    updatedAt: now,
-  };
+function importNotes(db: Database, deckId: number, notes: ImportNote[]): number {
+  const deck = db.selectObject('SELECT language FROM decks WHERE id = ?', [deckId]);
+  if (!deck) throw new Error('Không tìm thấy bộ thẻ.');
+  const noteType = noteTypeForLanguage(db, toLanguage(deck.language));
+  const now = Date.now();
+
+  db.exec('BEGIN');
+  try {
+    for (const note of notes) {
+      insertNoteWithCards(db, deckId, noteType, note, now);
+    }
+    db.exec('COMMIT');
+    return notes.length;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function importDeck(db: Database, data: DeckJson): number {
+  const noteType = noteTypeForLanguage(db, data.deck.language);
+  const now = Date.now();
+
+  db.exec('BEGIN');
+  try {
+    db.exec({
+      sql: `INSERT INTO decks (name, language, glyph, description, parent_id, config_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      bind: [
+        data.deck.name,
+        data.deck.language,
+        data.deck.glyph,
+        data.deck.description,
+        null,
+        JSON.stringify(DEFAULT_DECK_CONFIG),
+        now,
+        now,
+      ],
+    });
+    const deckId = Number(db.selectValue('SELECT last_insert_rowid()'));
+
+    for (const note of data.notes) {
+      insertNoteWithCards(db, deckId, noteType, note, now);
+    }
+    db.exec('COMMIT');
+    return deckId;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note {
@@ -983,6 +1069,12 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'createNote':
         respond({ id: request.id, ok: true, data: createNote(db, request.input) });
+        break;
+      case 'importNotes':
+        respond({ id: request.id, ok: true, data: importNotes(db, request.deckId, request.notes) });
+        break;
+      case 'importDeck':
+        respond({ id: request.id, ok: true, data: importDeck(db, request.data) });
         break;
       case 'updateNote':
         respond({

@@ -55,10 +55,18 @@ export function deckToJson(
       description: deck.description,
     },
     notes: notes.map((note) => ({
-      fields: { ...note.fields },
+      fields: textOnlyFields(note.fields),
       tags: [...note.tags],
     })),
   };
+}
+
+function textOnlyFields(fields: NoteFields): NoteFields {
+  const result: NoteFields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === 'string') result[key] = value;
+  }
+  return result;
 }
 
 export function validateDeckJson(value: unknown): DeckJson | null {
@@ -77,6 +85,7 @@ export function validateDeckJson(value: unknown): DeckJson | null {
   if (!Array.isArray(notes)) return null;
   for (const note of notes) {
     if (!isObject(note) || !isObject(note.fields)) return null;
+    if (!Object.values(note.fields).every((value) => typeof value === 'string')) return null;
     const tags = note.tags;
     if (!Array.isArray(tags) || !tags.every((tag: unknown) => typeof tag === 'string')) {
       return null;

@@ -225,3 +225,16 @@ test('mapCsvRows rejects an empty file and accepts a header-only file', () => {
   assert.deepEqual(headerOnly.notes, []);
   assert.deepEqual(headerOnly.errors, []);
 });
+
+test('deck JSON omits media refs and rejects them on import', () => {
+  const json = deckToJson(DECK, [
+    note(1, { expression: '準備', image: { mediaId: 9 } } as NoteFields),
+  ]);
+  assert.deepEqual(json.notes[0].fields, { expression: '準備' });
+
+  const withMedia = {
+    ...json,
+    notes: [{ fields: { expression: '準備', image: { mediaId: 9 } }, tags: [] }],
+  };
+  assert.equal(validateDeckJson(withMedia), null);
+});

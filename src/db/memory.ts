@@ -70,6 +70,39 @@ function subtreeOf(id: number): Set<number> {
   }
   return ids;
 }
+function appendNote(
+  deckId: number,
+  noteTypeId: number,
+  input: { fields: NoteFields; tags: string[] },
+): Note {
+  const now = Date.now();
+  const note: Note = {
+    id: nextNoteId++,
+    deckId,
+    noteTypeId,
+    fields: { ...input.fields },
+    tags: [...input.tags],
+    status: 'new',
+    createdAt: now,
+    updatedAt: now,
+  };
+  notes = [...notes, note];
+  cards = [...cards, {
+    id: nextCardId++,
+    noteId: note.id,
+    templateIdx: 0,
+    due: now,
+    stability: 0,
+    difficulty: 0,
+    elapsedDays: 0,
+    scheduledDays: 0,
+    reps: 0,
+    lapses: 0,
+    state: 0,
+    lastReview: null,
+  }];
+  return note;
+}
 export const memoryRepository: Repository = {
   async listDecks() {
     return decks.map(clone);
@@ -171,33 +204,43 @@ export const memoryRepository: Repository = {
       .map((note) => ({ ...note, fields: { ...note.fields }, tags: [...note.tags] }));
   },
   async createNote(input) {
-    const now = Date.now();
-    const note: Note = {
-      id: nextNoteId++,
-      deckId: input.deckId,
-      noteTypeId: input.noteTypeId,
-      fields: { ...input.fields },
-      tags: [...input.tags],
-      status: 'new',
-      createdAt: now,
-      updatedAt: now,
-    };
-    notes = [...notes, note];
-    cards = [...cards, {
-      id: nextCardId++,
-      noteId: note.id,
-      templateIdx: 0,
-      due: now,
-      stability: 0,
-      difficulty: 0,
-      elapsedDays: 0,
-      scheduledDays: 0,
-      reps: 0,
-      lapses: 0,
-      state: 0,
-      lastReview: null,
-    }];
+    const note = appendNote(input.deckId, input.noteTypeId, input);
     return { ok: true, value: { ...note, fields: { ...note.fields }, tags: [...note.tags] } };
+  },
+  async importNotes(deckId, incoming) {
+    const deck = decks.find((item) => item.id === deckId);
+    if (!deck) {
+      return { ok: false, error: { code: 'DB_UNAVAILABLE', message: 'Không tìm thấy bộ thẻ.' } };
+    }
+    const noteTypeId = deck.language === 'en' ? 2 : 1;
+    for (const input of incoming) {
+      appendNote(deckId, noteTypeId, input);
+    }
+    return { ok: true, value: incoming.length };
+  },
+  async importDeck(data) {
+    const id = nextId++;
+    const deck: DeckWithStats = {
+      id,
+      name: data.deck.name,
+      language: data.deck.language,
+      glyph: data.deck.glyph,
+      description: data.deck.description,
+      parentId: null,
+      config: { ...DEFAULT_DECK_CONFIG },
+      stats: aggregateStats({
+        deckId: id,
+        newCount: 0,
+        dueCount: 0,
+        totalNotes: 0,
+      }),
+    };
+    decks = [...decks, deck];
+    const noteTypeId = deck.language === 'en' ? 2 : 1;
+    for (const input of data.notes) {
+      appendNote(id, noteTypeId, input);
+    }
+    return { ok: true, value: id };
   },
   async updateNote(id, input: UpdateNoteInput) {
     const current = notes.find((note) => note.id === id);

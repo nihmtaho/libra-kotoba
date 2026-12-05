@@ -1,6 +1,7 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, ImportNote, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { DeckJson } from '../../lib/deck-io';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
 interface PendingRequest {
@@ -80,6 +81,12 @@ export class SqliteRepository implements Repository {
 
   async createNote(input: CreateNoteInput): Promise<Result<Note>> {
     return this.write(() => this.request<Note>({ type: 'createNote', input }));
+  }
+  async importNotes(deckId: number, notes: ImportNote[]): Promise<Result<number>> {
+    return this.write(() => this.request<number>({ type: 'importNotes', deckId, notes }));
+  }
+  async importDeck(data: DeckJson): Promise<Result<number>> {
+    return this.write(() => this.request<number>({ type: 'importDeck', data }));
   }
   async updateNote(id: number, input: UpdateNoteInput): Promise<Result<Note>> {
     return this.write(() => this.request<Note>({ type: 'updateNote', noteId: id, input }));

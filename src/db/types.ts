@@ -135,6 +135,11 @@ export interface UpdateNoteInput {
   tags: string[];
 }
 
+export interface ImportNote {
+  fields: NoteFields;
+  tags: string[];
+}
+
 export interface CardRecord {
   id: number;
   noteId: number;
