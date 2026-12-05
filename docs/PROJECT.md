@@ -50,7 +50,7 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 | Tình huống → phản hồi (STUDY-18) | done | dialogue slice done (T1–T3) | [spec](specs/study-dialogue.md) · [tasks](tasks/study-dialogue.md) · [PRD](prd/PRD.md) §2.3 |
 | Session progress, speech, review logging (STUDY-19–21) | done | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
 | FSRS scheduling (SRS-1–5) | done | T1–T3 | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
-| Local DB, backup, import/export (DATA-1–8) | planned | not started | `docs/prd/PRD.md` §2.5 |
+| Local DB, backup, import/export (DATA-1–8) | in progress | JSON gzip backup spec written; T1 next (import/`.apkg` later) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | planned | not started | `docs/prd/PRD.md` §2.8 |
@@ -79,8 +79,10 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 - Import `.apkg` supports full Anki note types (fields, templates and card generation), not just basic fields. Decided 2026-12-05 for DATA-5.
 - Sync primary path is a backup file on iCloud Drive / Google Drive (SYNC-4); the self-hosted Go server (SYNC-1) is optional and deferred until requested. Decided 2026-12-05.
 - Media caps and user pronunciation recording are deferred; the temporary 60 s / 8 MB / 20 MB note limits stay until MEDIA-1/2 and the recording decision land.
+- Backup is a versioned JSON document compressed with gzip, not a raw SQLite file; restore overwrites all data and reloads. `.apkg` import is a separate slice with full Anki note types. Decided 2026-12-05 for DATA-3/4/5.
 
 ## Next
 
-1. Write the spec + task file for DATA: JSON backup/restore first, then CSV/JSON import/export, then full Anki `.apkg` note types (DECK-4/5 done).
-2. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT), one feature at a time.
+1. Implement `docs/tasks/data-backup.md` T1–T3: JSON+gzip export, confirmed restore, backup reminder.
+2. Then JSON/CSV import-export (DATA-5/6) and full Anki `.apkg` import (DATA-5) as separate specs.
+3. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT).
