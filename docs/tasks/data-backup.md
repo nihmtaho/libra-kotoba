@@ -5,7 +5,9 @@ spec: ../specs/data-backup.md
 ---
 # Sao lưu và khôi phục dữ liệu
 
-Stopped at: T2 done; T3 next. Export/restore with media works; reminder and invalid-file handling remain.
+Stopped at: all tasks done (T1–T3). Backup/restore slice complete; next is JSON/CSV import-export, then `.apkg`.
+
+Verified 2026-12-05: `npm run verify` (63 unit tests), `npm run build` and `npm run test:e2e` (27 tests: 7 deck + 6 notes + 11 study + 3 backup) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Kiểu `BackupData`, `validateBackup`, `shouldRemind`, `backupFileName` có unit test; chưa có RPC/UI.
@@ -21,7 +23,7 @@ Stopped at: T2 done; T3 next. Export/restore with media works; reminder and inva
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/lib/backup.ts`, `src/features/data/DataSection.tsx`, `src/features/data/RestoreDialog.tsx`, `src/features/decks/DecksView.tsx`, `e2e/backup.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Nhắc backup + lỗi + 390px**
+- [x] **T3 — Nhắc backup + lỗi + 390px**
       Done means: `npm run test:e2e -- --grep "backup: reminder|backup: invalid file"` pass; quá 7 ngày (hoặc chưa từng backup mà đã có deck) hiện `Notice` nhắc và bấm mở khu vực sao lưu; file không phải gzip/JSON sai hiện lỗi inline, dữ liệu không đổi; dialog và hai nút không tràn 390px; regression toàn bộ e2e xanh.
       Touches: `src/lib/backup.ts`, `src/lib/backup.test.ts`, `src/features/data/DataSection.tsx`, `src/features/data/RestoreDialog.tsx`, `src/features/decks/DecksView.tsx`, `e2e/backup.spec.ts`
       Depends on: T2

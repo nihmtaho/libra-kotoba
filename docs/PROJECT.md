@@ -12,7 +12,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Dev: `npm run dev` → http://localhost:5173
 - Build: `npm run build` (TypeScript + Vite)
 - Lint: `npm run lint` (oxlint). Verify: `npm run verify` (lint + typecheck + unit); the pre-commit hook runs it.
-- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue) and `npm run test:e2e` (Playwright: 7 deck + 6 notes + 11 study flows); the pre-push hook runs e2e.
+- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue, backup) and `npm run test:e2e` (Playwright: 7 deck + 6 notes + 11 study + 3 backup flows); the pre-push hook runs e2e.
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md docs/specs/notes-management.md docs/tasks/notes-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
 - "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (5 tests: create/reload, nested decks, edit/delete, persistence warning, storage error) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, dialogs and banners fit; `scrollWidth` 390; keyboard skip link and dialog flow work. The storage-error test intentionally aborts the worker and logs the expected console error; normal flows are clean. SQLite runs on OPFS; there is no silent memory fallback.
@@ -24,6 +24,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - "Right" on 2026-12-04 (cloze T1–T3): `npm run verify` (49 unit tests), `npm run build` and `npm run test:e2e` (20 tests: 5 deck + 6 notes + 9 study) pass. Cloze parsing, kanji/kana matching, the `-cloze` queue filter, typing mode, four-choice mode with distractors from other notes, the disabled-choice hint and speech button are covered. Speech and manual layout checks remain.
 - "Right" on 2026-12-04 (dialogue T1–T3): `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (21 tests) pass. Dialogue turns, last-turn reveal, self-grade, optional speech input and the empty-answer guard are covered; the mobile dock was widened to 6 columns. Real microphone and 390px checks remain manual.
 - "Right" on 2026-12-05 (DECK-4/5): `npm run verify` (55 unit tests), `npm run build` and `npm run test:e2e` (24 tests: 7 deck + 6 notes + 11 study) pass. Parent decks study their whole subtree, every deck card has Flashcard/Gõ từ/Cloze quick actions that open the session directly, stats refresh after a grade without reload, and the quick row fits 390px. Manual keyboard/mobile checks remain.
+- "Right" on 2026-12-05 (DATA backup): `npm run verify` (63 unit tests), `npm run build` and `npm run test:e2e` (27 tests) pass. Export/restore round-trips decks, notes, cards (including the FSRS day fields), review logs and media through JSON+gzip; restore is transactional and confirmed; the 7-day reminder and invalid-file path are covered. Large-media restore and Safari/Firefox remain manual.
 
 ## Module map
 
@@ -33,12 +34,13 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Source of truth for UI: design rules, component contracts and live browser styleguide. | Rules are prose; the static styleguide does not enforce them in code, so app components can drift unless checked. |
 | `docs/kotoba_deck/*` | Interactive HTML mockup: shell, study loops, mascot. | Reference only: hand-written JS/CSS, `localStorage` and fake FSRS; not the app. |
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
-| `src/features/` | Deck list, create/edit/delete dialogs and nested parent label; notes table, dynamic note form, edit/delete dialogs, furigana suggestion and media fields; flashcard, typing, cloze and dialogue sessions with summary. | Quick-study actions and parent-deck merged study are pending. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–3, schema, deck stats, library totals, note CRUD with card sync and media storage, FSRS scheduling and `review_logs`. | No typing/cloze answer checking or stats queries yet; settings atom (STATE-6) is not built. |
+| `src/features/` | Deck list, create/edit/delete dialogs, parent label, quick-study actions; notes table/form/dialogs, furigana and media; flashcard, typing, cloze and dialogue sessions with summary; data backup section. | No import/export or `.apkg`; stats/PWA/sync views not built. |
+| `src/features/data/`, `src/lib/backup.ts` | Versioned JSON+gzip backup, confirmed restore, 7-day reminder. | No JSON/CSV import, deck export or `.apkg` yet. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–3, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, backup export/restore. | No stats queries, settings atom (STATE-6) or sync yet. |
 
 ## Features
 
-Status is based on `src/`. The app shell is in progress; the rest is planned.
+Status is based on `src/`. The interactive study core and backups are done; import/export, stats, PWA, sync, desktop and dictionary remain.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
@@ -50,7 +52,8 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 | Tình huống → phản hồi (STUDY-18) | done | dialogue slice done (T1–T3) | [spec](specs/study-dialogue.md) · [tasks](tasks/study-dialogue.md) · [PRD](prd/PRD.md) §2.3 |
 | Session progress, speech, review logging (STUDY-19–21) | done | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
 | FSRS scheduling (SRS-1–5) | done | T1–T3 | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
-| Local DB, backup, import/export (DATA-1–8) | in progress | JSON gzip backup spec written; T1 next (import/`.apkg` later) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
+| Backup/restore + reminder (DATA-3/4/7) | done | JSON+gzip backup slice done (T1–T3) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
+| Import/export JSON/CSV/`.apkg` (DATA-5/6) | planned | not started; `.apkg` uses full Anki note types | [PRD](prd/PRD.md) §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | planned | not started | `docs/prd/PRD.md` §2.8 |
@@ -83,6 +86,5 @@ Status is based on `src/`. The app shell is in progress; the rest is planned.
 
 ## Next
 
-1. Implement `docs/tasks/data-backup.md` T1–T3: JSON+gzip export, confirmed restore, backup reminder.
-2. Then JSON/CSV import-export (DATA-5/6) and full Anki `.apkg` import (DATA-5) as separate specs.
-3. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT).
+1. Write the spec + tasks for JSON/CSV import-export (DATA-5/6), then full Anki `.apkg` import (DATA-5) with its own spec.
+2. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT).
