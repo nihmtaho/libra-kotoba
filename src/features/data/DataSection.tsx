@@ -1,13 +1,14 @@
 import type { ChangeEvent } from 'react';
 import { useRef, useState } from 'react';
-import { useSetAtom } from 'jotai';
+import { atom, useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { repository } from '../../db';
 import type { BackupData } from '../../db/types';
-import { backupFileName, validateBackup } from '../../lib/backup';
+import { backupFileName, shouldRemind, validateBackup } from '../../lib/backup';
 import { dbVersionAtom } from '../../state/decks';
 import { Button } from '../../ui/Button';
 import { ErrorText } from '../../ui/Field';
+import { Notice } from '../../ui/Notice';
 import { RestoreDialog } from './RestoreDialog';
 
 const Section = styled.section`
@@ -53,12 +54,26 @@ async function gunzip(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export function DataSection() {
+const lastBackupAtAtom = atom(async (get) => {
+  get(dbVersionAtom);
+  const value = await repository.getMeta('last_backup_at');
+  const timestamp = value === null ? Number.NaN : Number(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+});
+
+export interface DataSectionProps {
+  hasDecks: boolean;
+}
+
+export function DataSection({ hasDecks }: DataSectionProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const setDbVersion = useSetAtom(dbVersionAtom);
+  const lastBackupAt = useAtomValue(lastBackupAtAtom);
+  const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<BackupData | null>(null);
+  const remind = hasDecks && shouldRemind(lastBackupAt, now);
 
   async function exportData() {
     setError(null);
@@ -123,6 +138,18 @@ export function DataSection() {
   return (
     <>
       <Section>
+        {remind ? (
+          <Notice
+            role="status"
+            tone="amber"
+            title={lastBackupAt === null ? 'Chưa sao lưu dữ liệu.' : 'Đã lâu chưa sao lưu.'}
+            action={
+              <Button onClick={() => void exportData()} disabled={busy}>
+                Sao lưu ngay
+              </Button>
+            }
+          />
+        ) : null}
         <Head>
           <h2>Dữ liệu</h2>
         </Head>

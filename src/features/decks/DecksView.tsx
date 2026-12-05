@@ -128,7 +128,7 @@ export function DecksView() {
         )}
       </Section>
 
-      <DataSection />
+      <DataSection hasDecks={hasDecks} />
 
       {formOpen ? (
         <DeckDialog
