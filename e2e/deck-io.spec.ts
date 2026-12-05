@@ -96,3 +96,70 @@ test('deck: export and import', async ({ page }, testInfo) => {
   await openDeck(page, page.getByRole('article').filter({ hasText: csvName }));
   await expect(noteRow(page, expression)).toContainText(meaning);
 });
+
+test('deck: import errors', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deckName = `Lỗi ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deckName);
+  await openDeck(page, page.getByRole('article').filter({ hasText: deckName }));
+  await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
+
+  const csv = [
+    'Biểu thức,Cách đọc,Nghĩa (VI)',
+    '準備,じゅんび,Chuẩn bị',
+    '食べる,たべる,',
+  ].join('\n');
+  const csvChooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Nhập CSV' }).click();
+  await (await csvChooser).setFiles({
+    name: 'loi.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  });
+
+  await expect(page.getByRole('alert')).toContainText('Dòng lỗi: 3');
+  await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
+  await expect(page.getByRole('row')).toHaveCount(0);
+
+  await goDecks(page);
+  const articles = page.getByRole('article');
+  await expect(articles).toHaveCount(1);
+
+  const jsonChooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Nhập deck' }).click();
+  await (await jsonChooser).setFiles({
+    name: 'sai.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"format":"nope"}'),
+  });
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Tệp deck không hợp lệ hoặc khác phiên bản.',
+  );
+  await expect(articles).toHaveCount(1);
+});
+
+test('deck: export layout', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deckName = `Bố cục ${stamp}`;
+
+  await page.goto('/');
+  await createDeck(page, deckName);
+  await openDeck(page, page.getByRole('article').filter({ hasText: deckName }));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await expect(page.getByRole('button', { name: 'Xuất JSON' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Xuất CSV' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nhập CSV' })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Điều hướng di động' })
+    .getByRole('button', { name: 'thẻ' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nhập deck' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
