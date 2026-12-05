@@ -5,12 +5,12 @@ spec: ../specs/data-backup.md
 ---
 # Sao lưu và khôi phục dữ liệu
 
-Stopped at: planned; T1 next. DECK-1–5 done; no backup feature yet.
+Stopped at: T1 done; T2 next. Backup format and validation are committed; no RPC/UI yet.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Kiểu `BackupData`, `validateBackup`, `shouldRemind`, `backupFileName` có unit test; chưa có RPC/UI.
 
-- [ ] **T1 — Định dạng backup thuần**
+- [x] **T1 — Định dạng backup thuần**
       Done means: `npm run verify` pass (unit test `src/lib/backup.ts`); `npm run build` pass; `validateBackup` chấp nhận payload đúng (format `kotoba-backup`, version 1, schemaVersion 3, đủ 5 mảng + media) và từ chối sai format/version/schema/mảng thiếu/field bắt buộc thiếu; `shouldRemind(null, now)` = true, 6 ngày = false, 8 ngày = true; `backupFileName` dạng `kotoba-YYYY-MM-DD.json.gz`.
       Touches: `src/db/types.ts`, `src/lib/backup.ts`, `src/lib/backup.test.ts`
       Reads: `docs/specs/data-backup.md`, `src/db/schema.sql`
