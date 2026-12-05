@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
-import type { NoteFields, Result, StudyCard } from '../../db/types';
+import type { NoteFields, NoteType, Result, StudyCard } from '../../db/types';
 import type { Grade } from '../../lib/srs';
 import type { TypingAnswer } from '../../lib/typing';
 import { decksAtom } from '../../state/decks';
+import { noteTypesAtom } from '../../state/notes';
 import {
   gradeCardAtom,
   sessionAtom,
@@ -89,14 +90,31 @@ function text(fields: NoteFields, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-function answerFor(card: StudyCard): TypingAnswer {
-  const primary = text(card.fields, card.language === 'ja' ? 'expression' : 'phrase');
-  const reading = card.language === 'ja' ? text(card.fields, 'reading') : primary;
-  return { expression: primary, reading };
+function firstTextField(fields: NoteFields): string {
+  for (const value of Object.values(fields)) {
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return '';
+}
+
+function answerFor(card: StudyCard, noteTypes: readonly NoteType[]): TypingAnswer {
+  // shortcut: StudyCard carries no note type id, so match by template key; upgrade if two models share name and ord.
+  const noteType = noteTypes.find((type) => (
+    type.language === card.language
+    && type.templates.some((template) => template.key === card.template.key)
+  ));
+  const fields = noteType?.fields ?? [];
+  const primary = fields.find((field) => field.role === 'primary')
+    ?? fields.find((field) => field.kind === 'text');
+  const reading = fields.find((field) => field.role === 'reading');
+  const expression = (primary ? text(card.fields, primary.key) : '') || firstTextField(card.fields);
+  const readingText = reading ? text(card.fields, reading.key) : '';
+  return { expression, reading: readingText || expression };
 }
 
 export function TypingView() {
   const decks = useAtomValue(decksAtom);
+  const noteTypes = useAtomValue(noteTypesAtom);
   const currentDeckId = useAtomValue(currentDeckIdAtom);
   const setCurrentDeck = useSetAtom(currentDeckIdAtom);
   const setView = useSetAtom(viewAtom);
@@ -131,7 +149,7 @@ export function TypingView() {
 
   const current: StudyCard | undefined = session[index];
   const started = owner === 'type';
-  const answer = current ? answerFor(current) : null;
+  const answer = current ? answerFor(current, noteTypes) : null;
 
   async function handleGrade(rating: Grade, elapsedMs: number): Promise<boolean> {
     if (!current) return false;

@@ -14,7 +14,7 @@ import {
 } from '../../state/notes';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { deckToJson, mapCsvRows, notesToCsv, parseCsv } from '../../lib/deck-io';
-import { filterNotes } from '../../lib/notes';
+import { noteMatchesFilter } from '../../lib/notes';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorText, Input, Select } from '../../ui/Field';
@@ -226,12 +226,21 @@ export function NotesView() {
   const noteType = deck
     ? noteTypes.find((type) => type.language === deck.language)
     : undefined;
+  const noteTypeById = useMemo(
+    () => new Map(noteTypes.map((type) => [type.id, type])),
+    [noteTypes],
+  );
+  const editingNoteType = editingNote
+    ? noteTypeById.get(editingNote.noteTypeId) ?? noteType
+    : undefined;
 
   const visibleNotes = useMemo(
-    () => (noteType
-      ? filterNotes(notes, noteType, { query, tag: tagFilter, status: statusFilter })
-      : notes),
-    [notes, noteType, query, tagFilter, statusFilter],
+    () => notes.filter((note) => noteMatchesFilter(
+      note,
+      noteTypeById.get(note.noteTypeId) ?? noteType ?? { fields: [] },
+      { query, tag: tagFilter, status: statusFilter },
+    )),
+    [notes, noteTypeById, noteType, query, tagFilter, statusFilter],
   );
 
   const tags = useMemo(
@@ -413,7 +422,7 @@ export function NotesView() {
         ) : (
           <EmptyState title="Không có ghi chú nào khớp." />
         )
-      ) : noteType ? (
+      ) : (
         <Table>
           <thead>
             <tr>
@@ -424,18 +433,21 @@ export function NotesView() {
             </tr>
           </thead>
           <tbody>
-            {visibleNotes.map((note) => (
-              <NoteRow
-                key={note.id}
-                note={note}
-                noteType={noteType}
-                onEdit={setEditingNote}
-                onDelete={(target, expression) => setDeletingNote({ note: target, expression })}
-              />
-            ))}
+            {visibleNotes.map((note) => {
+              const rowType = noteTypeById.get(note.noteTypeId) ?? noteType;
+              return rowType ? (
+                <NoteRow
+                  key={note.id}
+                  note={note}
+                  noteType={rowType}
+                  onEdit={setEditingNote}
+                  onDelete={(target, expression) => setDeletingNote({ note: target, expression })}
+                />
+              ) : null;
+            })}
           </tbody>
         </Table>
-      ) : null}
+      )}
 
       {dialogOpen && noteType ? (
         <NoteDialog
@@ -444,10 +456,10 @@ export function NotesView() {
           onClose={() => setDialogOpen(false)}
         />
       ) : null}
-      {editingNote && noteType ? (
+      {editingNote && editingNoteType ? (
         <NoteDialog
           deckId={deck.id}
-          noteType={noteType}
+          noteType={editingNoteType}
           note={editingNote}
           onClose={() => setEditingNote(null)}
         />
