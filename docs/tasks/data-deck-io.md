@@ -5,7 +5,7 @@ spec: ../specs/data-deck-io.md
 ---
 # Xuất/nhập deck bằng JSON và CSV
 
-Stopped at: planned; T1 next. Backup slice done; deck sharing not built.
+Stopped at: T2 done; T3 next. JSON/CSV export and import work; error/rollback/layout proof remains.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. JSON deck format, CSV encode/parse và ánh xạ cột có unit test; chưa có RPC/UI.
@@ -16,7 +16,7 @@ Stopped at: planned; T1 next. Backup slice done; deck sharing not built.
       Reads: `docs/specs/data-deck-io.md`, `src/db/notes.sql`
       Depends on: none
 
-- [ ] **T2 — Export/import + UI + e2e**
+- [x] **T2 — Export/import + UI + e2e**
       Done means: `npm run test:e2e -- --grep "deck: export and import"` pass; `npm run verify` pass; `npm run build` pass; xuất JSON/CSV của deck hiện tại; nhập JSON tạo deck mới có note + card; nhập CSV vào deck hiện tại; dữ liệu đúng sau reload.
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/features/notes/NotesView.tsx`, `src/features/decks/DecksView.tsx`, `e2e/deck-io.spec.ts`
       Depends on: T1
