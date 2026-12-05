@@ -1,4 +1,4 @@
-import type { BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, ImportNote, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from './types';
+import type { ApkgReport, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, ImportNote, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from './types';
 import type { DeckJson } from '../lib/deck-io';
 
 export interface Repository {
@@ -12,6 +12,7 @@ export interface Repository {
   createNote(input: CreateNoteInput): Promise<Result<Note>>;
   importNotes(deckId: number, notes: ImportNote[]): Promise<Result<number>>;
   importDeck(data: DeckJson): Promise<Result<number>>;
+  importApkg(bytes: ArrayBuffer): Promise<Result<ApkgReport>>;
   updateNote(id: number, input: UpdateNoteInput): Promise<Result<Note>>;
   deleteNote(id: number): Promise<Result<void>>;
   listStudyCards(deckId: number, now: number, templateSuffix?: string): Promise<StudyCard[]>;

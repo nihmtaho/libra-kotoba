@@ -242,6 +242,12 @@ export const memoryRepository: Repository = {
     }
     return { ok: true, value: id };
   },
+  async importApkg() {
+    return {
+      ok: false,
+      error: { code: 'DB_UNAVAILABLE', message: 'Không hỗ trợ .apkg trong bộ nhớ.' },
+    };
+  },
   async updateNote(id, input: UpdateNoteInput) {
     const current = notes.find((note) => note.id === id);
     if (!current) {

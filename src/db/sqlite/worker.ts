@@ -1,10 +1,13 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
+import { unzipSync } from 'fflate';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
 import { runMigrations } from '../migrations';
-import type { AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AnkiModel, AnkiModelField, AnkiModelTemplate, MappedAnkiDeck, MappedAnkiModel } from '../../lib/apkg';
+import { inferLanguage, mapAnkiDecks, mapAnkiModel, mapAnkiNote, splitAnkiTags } from '../../lib/apkg';
+import type { ApkgReport, AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../../lib/backup';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
@@ -17,11 +20,13 @@ interface InitConfig {
 }
 
 let dbPromise: Promise<Database> | undefined;
+let sqlite: Sqlite3Static | undefined;
 
 function openDatabase(): Promise<Database> {
   const init = sqlite3InitModule as (config?: InitConfig) => Promise<Sqlite3Static>;
 
   return init({ locateFile: () => wasmUrl }).then(async (sqlite3) => {
+    sqlite = sqlite3;
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'kotoba' });
     const db = new pool.OpfsSAHPoolDb('/kotoba.db');
     db.exec('PRAGMA foreign_keys = ON');
@@ -698,6 +703,321 @@ function importDeck(db: Database, data: DeckJson): number {
   }
 }
 
+const MAX_APKG_BYTES = 100 * 1024 * 1024;
+
+interface AnkiDeckRow {
+  id: number;
+  key: string;
+}
+
+interface AnkiCollection {
+  models: AnkiModel[];
+  decks: MappedAnkiDeck[];
+  deckKeyById: Map<number, string>;
+  notes: Record<string, SqlValue>[];
+  cards: Record<string, SqlValue>[];
+}
+
+function parseAnkiModels(value: SqlValue): AnkiModel[] {
+  const raw = parseJson(value);
+  if (!isRecord(raw)) return [];
+
+  const models: AnkiModel[] = [];
+  for (const item of Object.values(raw)) {
+    if (!isRecord(item) || typeof item.name !== 'string') continue;
+    if (!Array.isArray(item.flds) || !Array.isArray(item.tmpls)) continue;
+    const id = Number(item.id);
+    if (!Number.isFinite(id)) continue;
+
+    const flds: AnkiModelField[] = [];
+    for (const field of item.flds) {
+      if (!isRecord(field) || typeof field.name !== 'string') continue;
+      const ord = Number(field.ord);
+      flds.push({ name: field.name, ord: Number.isFinite(ord) ? ord : flds.length });
+    }
+
+    const tmpls: AnkiModelTemplate[] = [];
+    for (const template of item.tmpls) {
+      if (!isRecord(template) || typeof template.name !== 'string') continue;
+      const ord = Number(template.ord);
+      tmpls.push({
+        name: template.name,
+        qfmt: typeof template.qfmt === 'string' ? template.qfmt : '',
+        afmt: typeof template.afmt === 'string' ? template.afmt : '',
+        ...(Number.isFinite(ord) ? { ord } : {}),
+      });
+    }
+
+    models.push({ id, name: item.name, flds, tmpls });
+  }
+  return models;
+}
+
+function deckKey(name: string): string {
+  return name
+    .split('::')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join('::');
+}
+
+function parseAnkiDecks(value: SqlValue): AnkiDeckRow[] {
+  const raw = parseJson(value);
+  if (!isRecord(raw)) return [];
+
+  const rows: AnkiDeckRow[] = [];
+  for (const [rawId, item] of Object.entries(raw)) {
+    if (!isRecord(item) || typeof item.name !== 'string') continue;
+    const id = Number(item.id ?? rawId);
+    const key = deckKey(item.name);
+    if (!Number.isFinite(id) || key.length === 0) continue;
+    rows.push({ id, key });
+  }
+  return rows;
+}
+
+function countApkgMedia(files: Record<string, Uint8Array>): number {
+  const media = files.media;
+  if (!media) return 0;
+  const parsed = parseJson(new TextDecoder().decode(media));
+  return isRecord(parsed) ? Object.keys(parsed).length : 0;
+}
+
+function readAnkiCollection(collection: Uint8Array): AnkiCollection {
+  if (!sqlite) throw new Error('SQLite chưa sẵn sàng để nhập .apkg.');
+
+  const anki = new sqlite.oo1.DB(':memory:', 'c');
+  try {
+    const ptr = sqlite.wasm.allocFromTypedArray(collection);
+    const flags =
+      sqlite.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite.capi.SQLITE_DESERIALIZE_RESIZEABLE;
+    const rc = sqlite.capi.sqlite3_deserialize(
+      anki,
+      'main',
+      ptr,
+      collection.length,
+      collection.length,
+      flags,
+    );
+    if (rc !== 0) throw new Error('Không đọc được collection trong tệp .apkg.');
+
+    const col = anki.selectObject('SELECT models, decks FROM col LIMIT 1');
+    if (!col) throw new Error('Tệp .apkg thiếu dữ liệu bộ sưu tập.');
+
+    const deckRows = parseAnkiDecks(col.decks);
+    return {
+      models: parseAnkiModels(col.models),
+      decks: mapAnkiDecks(typeof col.decks === 'string' ? col.decks : '{}'),
+      deckKeyById: new Map(deckRows.map((deck) => [deck.id, deck.key])),
+      notes: anki.selectObjects('SELECT id, mid, flds, tags FROM notes'),
+      cards: anki.selectObjects('SELECT nid, did, ord FROM cards'),
+    };
+  } finally {
+    anki.close();
+  }
+}
+
+function importApkg(db: Database, bytes: ArrayBuffer): ApkgReport {
+  if (bytes.byteLength > MAX_APKG_BYTES) {
+    throw new Error('Tệp .apkg quá lớn (tối đa 100 MB).');
+  }
+
+  const files = unzipSync(new Uint8Array(bytes));
+  const collection = files['collection.anki2'] ?? files['collection.anki21'];
+  if (!collection) throw new Error('Tệp .apkg không có collection.anki2 hoặc collection.anki21.');
+
+  const mediaSkipped = countApkgMedia(files);
+  const anki = readAnkiCollection(collection);
+
+  const noteById = new Map<number, { mid: number; flds: string; tags: string }>();
+  for (const row of anki.notes) {
+    noteById.set(Number(row.id), {
+      mid: Number(row.mid),
+      flds: String(row.flds ?? ''),
+      tags: String(row.tags ?? ''),
+    });
+  }
+
+  const firstFldsByModel = new Map<number, string>();
+  const firstDeckByNote = new Map<number, number>();
+  for (const row of anki.cards) {
+    const noteId = Number(row.nid);
+    if (!firstDeckByNote.has(noteId)) firstDeckByNote.set(noteId, Number(row.did));
+    const note = noteById.get(noteId);
+    if (note && !firstFldsByModel.has(note.mid)) firstFldsByModel.set(note.mid, note.flds);
+  }
+
+  const mappedModels = new Map<number, MappedAnkiModel>();
+  let skippedModels = 0;
+  for (const model of anki.models) {
+    if (mappedModels.has(model.id)) continue;
+    const flds = firstFldsByModel.get(model.id);
+    const language: Language = flds === undefined ? 'ja' : inferLanguage(flds.split('\x1f'));
+    const mapped = mapAnkiModel(model, language);
+    if (!mapped) {
+      skippedModels++;
+      continue;
+    }
+    mappedModels.set(model.id, mapped);
+  }
+
+  const deckLanguage = new Map<string, Language>();
+  for (const row of anki.cards) {
+    const key = anki.deckKeyById.get(Number(row.did));
+    if (!key || deckLanguage.has(key)) continue;
+    const note = noteById.get(Number(row.nid));
+    const model = note ? mappedModels.get(note.mid) : undefined;
+    if (model) deckLanguage.set(key, model.language);
+  }
+
+  const now = Date.now();
+  const deckIds = new Map<string, number>();
+  const noteTypeIds = new Map<number, number>();
+  const newNoteIds = new Map<number, number>();
+  let cardsInserted = 0;
+  let skippedCards = 0;
+
+  db.exec('BEGIN');
+  try {
+    const deckByKey = new Map(anki.decks.map((deck) => [deck.key, deck]));
+    const remaining = new Set(anki.decks.map((deck) => deck.key));
+    while (remaining.size > 0) {
+      let progress = false;
+      for (const key of [...remaining]) {
+        const deck = deckByKey.get(key);
+        if (!deck) {
+          remaining.delete(key);
+          continue;
+        }
+        if (deck.parentKey !== null && remaining.has(deck.parentKey)) continue;
+        const parentId = deck.parentKey === null ? null : deckIds.get(deck.parentKey) ?? null;
+        db.exec({
+          sql: `INSERT INTO decks (name, language, glyph, description, parent_id, config_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          bind: [
+            deck.name,
+            deckLanguage.get(key) ?? 'ja',
+            '',
+            '',
+            parentId,
+            JSON.stringify(DEFAULT_DECK_CONFIG),
+            now,
+            now,
+          ],
+        });
+        deckIds.set(key, Number(db.selectValue('SELECT last_insert_rowid()')));
+        remaining.delete(key);
+        progress = true;
+      }
+      if (!progress) {
+        for (const key of remaining) {
+          const deck = deckByKey.get(key);
+          if (!deck) continue;
+          db.exec({
+            sql: `INSERT INTO decks (name, language, glyph, description, parent_id, config_json, created_at, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            bind: [
+              deck.name,
+              deckLanguage.get(key) ?? 'ja',
+              '',
+              '',
+              null,
+              JSON.stringify(DEFAULT_DECK_CONFIG),
+              now,
+              now,
+            ],
+          });
+          deckIds.set(key, Number(db.selectValue('SELECT last_insert_rowid()')));
+        }
+        remaining.clear();
+      }
+    }
+
+    for (const [modelId, mapped] of mappedModels) {
+      db.exec({
+        sql: `INSERT INTO note_types (name, language, fields_json, templates_json)
+              VALUES (?, ?, ?, ?)`,
+        bind: [
+          mapped.name,
+          mapped.language,
+          JSON.stringify(mapped.fields),
+          JSON.stringify(mapped.templates),
+        ],
+      });
+      noteTypeIds.set(modelId, Number(db.selectValue('SELECT last_insert_rowid()')));
+    }
+
+    for (const row of anki.notes) {
+      const noteId = Number(row.id);
+      const note = noteById.get(noteId);
+      const mapped = note ? mappedModels.get(note.mid) : undefined;
+      const did = firstDeckByNote.get(noteId);
+      const key = did === undefined ? undefined : anki.deckKeyById.get(did);
+      const deckId = key === undefined ? undefined : deckIds.get(key);
+      const noteTypeId = note ? noteTypeIds.get(note.mid) : undefined;
+      if (!note || !mapped || deckId === undefined || noteTypeId === undefined) continue;
+
+      db.exec({
+        sql: `INSERT INTO notes (deck_id, note_type_id, fields_json, tags, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?)`,
+        bind: [
+          deckId,
+          noteTypeId,
+          JSON.stringify(mapAnkiNote(note.flds, mapped.fields)),
+          JSON.stringify(splitAnkiTags(note.tags)),
+          now,
+          now,
+        ],
+      });
+      newNoteIds.set(noteId, Number(db.selectValue('SELECT last_insert_rowid()')));
+    }
+
+    for (const row of anki.cards) {
+      const noteId = Number(row.nid);
+      const note = noteById.get(noteId);
+      const mapped = note ? mappedModels.get(note.mid) : undefined;
+      const newNoteId = newNoteIds.get(noteId);
+      const ord = Number(row.ord);
+      const key = anki.deckKeyById.get(Number(row.did));
+      const deckId = key === undefined ? undefined : deckIds.get(key);
+
+      if (
+        newNoteId === undefined ||
+        !mapped ||
+        !Number.isInteger(ord) ||
+        ord < 0 ||
+        ord >= mapped.templates.length ||
+        deckId === undefined
+      ) {
+        skippedCards++;
+        continue;
+      }
+
+      db.exec({
+        sql: `INSERT INTO cards (note_id, template_idx, due, reps, lapses, state)
+              VALUES (?, ?, ?, 0, 0, 0)`,
+        bind: [newNoteId, ord, now],
+      });
+      cardsInserted++;
+    }
+
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  return {
+    decks: deckIds.size,
+    noteTypes: noteTypeIds.size,
+    notes: newNoteIds.size,
+    cards: cardsInserted,
+    skippedModels,
+    skippedCards,
+    mediaSkipped,
+  };
+}
+
 function updateNote(db: Database, noteId: number, input: UpdateNoteInput): Note {
   const row = db.selectObject(
     `SELECT id, deck_id, note_type_id, fields_json, tags, created_at
@@ -1075,6 +1395,9 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'importDeck':
         respond({ id: request.id, ok: true, data: importDeck(db, request.data) });
+        break;
+      case 'importApkg':
+        respond({ id: request.id, ok: true, data: importApkg(db, request.bytes) });
         break;
       case 'updateNote':
         respond({

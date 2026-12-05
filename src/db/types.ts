@@ -140,6 +140,16 @@ export interface ImportNote {
   tags: string[];
 }
 
+export interface ApkgReport {
+  decks: number;
+  noteTypes: number;
+  notes: number;
+  cards: number;
+  skippedModels: number;
+  skippedCards: number;
+  mediaSkipped: number;
+}
+
 export interface CardRecord {
   id: number;
   noteId: number;
