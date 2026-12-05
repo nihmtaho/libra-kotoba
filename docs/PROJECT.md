@@ -53,7 +53,7 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 | Session progress, speech, review logging (STUDY-19–21) | done | same slice as flashcard (T2–T3) | [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) |
 | FSRS scheduling (SRS-1–5) | done | T1–T3 | [ADR](adr/0002-study-scheduler.md) · [spec](specs/study-flashcards.md) · [tasks](tasks/study-flashcards.md) · [PRD](prd/PRD.md) §2.4 |
 | Backup/restore + reminder (DATA-3/4/7) | done | JSON+gzip backup slice done (T1–T3) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
-| Import/export JSON/CSV/`.apkg` (DATA-5/6) | planned | not started; `.apkg` uses full Anki note types | [PRD](prd/PRD.md) §2.5 |
+| Import/export JSON/CSV/`.apkg` (DATA-5/6) | in progress | deck JSON/CSV spec written; T1 next; `.apkg` later | [spec](specs/data-deck-io.md) · [tasks](tasks/data-deck-io.md) · [PRD](prd/PRD.md) §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | planned | not started | `docs/prd/PRD.md` §2.8 |
@@ -86,5 +86,6 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 
 ## Next
 
-1. Write the spec + tasks for JSON/CSV import-export (DATA-5/6), then full Anki `.apkg` import (DATA-5) with its own spec.
-2. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT).
+1. Implement `docs/tasks/data-deck-io.md` T1–T3 (deck JSON/CSV export + import).
+2. Then full Anki `.apkg` import (DATA-5) with its own spec.
+3. Then stats, PWA offline shell, file-based sync, Tauri and offline JMdict (STATS, PWA, SYNC, DESK, DICT).
