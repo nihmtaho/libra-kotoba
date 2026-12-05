@@ -5,7 +5,7 @@ spec: ../specs/data-backup.md
 ---
 # Sao lưu và khôi phục dữ liệu
 
-Stopped at: T1 done; T2 next. Backup format and validation are committed; no RPC/UI yet.
+Stopped at: T2 done; T3 next. Export/restore with media works; reminder and invalid-file handling remain.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. Kiểu `BackupData`, `validateBackup`, `shouldRemind`, `backupFileName` có unit test; chưa có RPC/UI.
@@ -16,7 +16,7 @@ Stopped at: T1 done; T2 next. Backup format and validation are committed; no RPC
       Reads: `docs/specs/data-backup.md`, `src/db/schema.sql`
       Depends on: none
 
-- [ ] **T2 — Export/restore + UI + e2e vòng tròn**
+- [x] **T2 — Export/restore + UI + e2e vòng tròn**
       Done means: `npm run test:e2e -- --grep "backup: export and restore"` pass; `npm run verify` pass; `npm run build` pass; sao lưu tải file `.json.gz`; restore file đó sau khi tạo thêm deck thì dữ liệu trở về trạng thái cũ, deck mới biến mất; huỷ xác nhận không đổi gì; media còn sau restore.
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/lib/backup.ts`, `src/features/data/DataSection.tsx`, `src/features/data/RestoreDialog.tsx`, `src/features/decks/DecksView.tsx`, `e2e/backup.spec.ts`
       Depends on: T1
