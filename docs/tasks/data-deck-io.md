@@ -5,7 +5,9 @@ spec: ../specs/data-deck-io.md
 ---
 # Xuất/nhập deck bằng JSON và CSV
 
-Stopped at: T2 done; T3 next. JSON/CSV export and import work; error/rollback/layout proof remains.
+Stopped at: all tasks done (T1–T3). Deck JSON/CSV export-import complete; only Anki `.apkg` remains in DATA.
+
+Verified 2026-12-05: `npm run verify` (73 unit tests), `npm run build` and `npm run test:e2e` (30 tests: 7 deck + 6 notes + 11 study + 4 data + 2 deck-io) pass.
 
 ## Checkpoint — after T1
 `npm run verify` và `npm run build` xanh. JSON deck format, CSV encode/parse và ánh xạ cột có unit test; chưa có RPC/UI.
@@ -21,7 +23,7 @@ Stopped at: T2 done; T3 next. JSON/CSV export and import work; error/rollback/la
       Touches: `src/db/types.ts`, `src/db/repository.ts`, `src/db/memory.ts`, `src/db/sqlite/protocol.ts`, `src/db/sqlite/worker.ts`, `src/db/sqlite/client.ts`, `src/features/notes/NotesView.tsx`, `src/features/decks/DecksView.tsx`, `e2e/deck-io.spec.ts`
       Depends on: T1
 
-- [ ] **T3 — Lỗi, transaction, 390px**
+- [x] **T3 — Lỗi, transaction, 390px**
       Done means: `npm run test:e2e -- --grep "deck: import errors|deck: export layout"` pass; CSV thiếu field bắt buộc từ chối cả file kèm số dòng; JSON sai format không tạo deck; import lỗi không để dữ liệu dở dang; nút xuất/nhập không tràn 390px; regression toàn bộ e2e xanh.
       Touches: `src/lib/deck-io.ts`, `src/lib/deck-io.test.ts`, `src/features/notes/NotesView.tsx`, `src/features/decks/DecksView.tsx`, `e2e/deck-io.spec.ts`
       Depends on: T2
