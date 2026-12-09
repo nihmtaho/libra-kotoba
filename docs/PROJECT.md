@@ -59,7 +59,7 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
-| Stats: heatmap, retention, forecast, streak (STATS-1–4) | planned | spec written 2026-12-09; not implemented | [spec](specs/stats.md) · [PRD](prd/PRD.md) §2.8 |
+| Stats: heatmap, retention, forecast, streak (STATS-1–4) | in progress | tasks written 2026-12-09 (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
 | Optional self-hosted Go sync (SYNC-1–4) | planned | not started | `docs/prd/PRD.md` §2.9 |
 | Tauri desktop build (DESK-1–3) | planned | not started | `docs/prd/PRD.md` §2.10 |
 | Offline JMdict lookup (DICT-1–3) | planned | not started | `docs/prd/PRD.md` §2.11 |
@@ -89,5 +89,5 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 
 ## Next
 
-1. Write the tasks for the STATS spec and implement it.
+1. Implement the STATS tasks (T1–T4).
 2. Then PWA offline shell, file-based sync, Tauri and offline JMdict (PWA, SYNC, DESK, DICT).
