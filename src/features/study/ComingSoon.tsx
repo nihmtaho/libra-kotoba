@@ -30,6 +30,11 @@ const copy: Record<StudyView, { eyebrow: string; title: string; body: string }> 
     title: 'Cloze',
     body: 'Chế độ cloze sẽ được xây sau khi có note.',
   },
+  dialogue: {
+    eyebrow: 'học',
+    title: 'Hội thoại',
+    body: 'Chế độ hội thoại sẽ được xây sau khi có note.',
+  },
 };
 
 export function ComingSoon({ view }: { view: StudyView }) {

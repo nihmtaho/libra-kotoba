@@ -63,13 +63,12 @@ const Actions = styled.div`
 `;
 
 export interface DeleteDeckDialogProps {
-  open: boolean;
-  deck: DeckWithStats | null;
+  deck: DeckWithStats;
   childCount: number;
   onClose: () => void;
 }
 
-export function DeleteDeckDialog({ open, deck, childCount, onClose }: DeleteDeckDialogProps) {
+export function DeleteDeckDialog({ deck, childCount, onClose }: DeleteDeckDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const deleteDeck = useSetAtom(deleteDeckAtom);
   const [saving, setSaving] = useState(false);
@@ -77,34 +76,21 @@ export function DeleteDeckDialog({ open, deck, childCount, onClose }: DeleteDeck
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && deck && !dialog.open) {
-      dialog.showModal();
-    }
-
-    if ((!open || !deck) && dialog.open) {
-      dialog.close();
-    }
-  }, [open, deck]);
-
-  useEffect(() => {
-    if (!open) return;
-    setSaving(false);
-    setError(null);
-  }, [open, deck]);
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+  }, []);
 
   async function confirm(strategy: DeleteDeckStrategy) {
-    if (!deck) return;
-
     setSaving(true);
     setError(null);
 
     try {
-      await deleteDeck(deck.id, strategy);
+      const result = await deleteDeck(deck.id, strategy);
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
       onClose();
-    } catch {
-      setError('Không xoá được bộ thẻ. Thử lại.');
     } finally {
       setSaving(false);
     }
@@ -123,8 +109,8 @@ export function DeleteDeckDialog({ open, deck, childCount, onClose }: DeleteDeck
         <Title id="delete-deck-title">Xoá bộ thẻ?</Title>
         <Message id="delete-deck-message">
           {childCount > 0
-            ? `“${deck?.name ?? ''}” có ${childCount} bộ thẻ con. Chuyển chúng lên cấp trên hoặc xoá luôn cả bộ thẻ con. Ghi chú của bộ thẻ này sẽ bị xoá. Không hoàn tác được.`
-            : `“${deck?.name ?? ''}” và toàn bộ ghi chú sẽ bị xoá. Không hoàn tác được.`}
+            ? `“${deck.name}” có ${childCount} bộ thẻ con. Chuyển chúng lên cấp trên hoặc xoá luôn cả bộ thẻ con. Ghi chú của bộ thẻ này sẽ bị xoá. Không hoàn tác được.`
+            : `“${deck.name}” và toàn bộ ghi chú sẽ bị xoá. Không hoàn tác được.`}
         </Message>
 
         {error ? <ErrorText role="alert">{error}</ErrorText> : null}

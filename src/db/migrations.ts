@@ -1,8 +1,14 @@
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import schemaSql from './schema.sql?raw';
+import notesSql from './notes.sql?raw';
+import srsSql from './srs.sql?raw';
 
-// schema.sql is migration 1. It is idempotent, so re-running it is safe.
-const SCHEMA_VERSION = 1;
+// Each migration runs once, in order; schema.sql is 1, notes.sql is 2, srs.sql is 3.
+const migrations = [
+  { version: 1, sql: schemaSql },
+  { version: 2, sql: notesSql },
+  { version: 3, sql: srsSql },
+];
 
 function currentVersion(db: Database): number {
   const hasMeta = db.selectValue(
@@ -15,14 +21,16 @@ function currentVersion(db: Database): number {
 }
 
 export function runMigrations(db: Database): void {
-  if (currentVersion(db) >= SCHEMA_VERSION) return;
+  for (const migration of migrations) {
+    if (currentVersion(db) >= migration.version) continue;
 
-  db.exec('BEGIN');
-  try {
-    db.exec(schemaSql);
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
+    db.exec('BEGIN');
+    try {
+      db.exec(migration.sql);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   }
 }

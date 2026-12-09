@@ -2,7 +2,12 @@ import { Suspense, useEffect } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { DecksView } from './features/decks/DecksView';
+import { NotesView } from './features/notes/NotesView';
+import { ClozeView } from './features/study/ClozeView';
 import { ComingSoon } from './features/study/ComingSoon';
+import { DialogueView } from './features/study/DialogueView';
+import { FlashcardsView } from './features/study/FlashcardsView';
+import { TypingView } from './features/study/TypingView';
 import {
   persistenceAtom,
   requestPersistAtom,
@@ -76,7 +81,19 @@ export default function App() {
         )}
       >
         <Suspense fallback={<ViewLoading aria-busy="true">Đang mở Kotoba…</ViewLoading>}>
-          {view === 'decks' ? <DecksView /> : <ComingSoon view={view} />}
+          {view === 'decks'
+            ? <DecksView />
+            : view === 'notes'
+              ? <NotesView />
+              : view === 'flash'
+                ? <FlashcardsView />
+                : view === 'type'
+                  ? <TypingView />
+                  : view === 'cloze'
+                    ? <ClozeView />
+                    : view === 'dialogue'
+                      ? <DialogueView />
+                      : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>

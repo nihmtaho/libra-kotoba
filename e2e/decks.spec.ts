@@ -1,4 +1,57 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+function deckCard(page: Page, name: string) {
+  return page.getByRole('article').filter({
+    has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
+  });
+}
+
+async function createQuickDeck(page: Page, name: string, language: 'ja' | 'en' = 'ja') {
+  await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên bộ thẻ').fill(name);
+  if (language === 'en') {
+    await dialog.getByLabel('Ngôn ngữ').selectOption({ label: 'Tiếng Anh' });
+  }
+  await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(deckCard(page, name)).toBeVisible();
+}
+
+async function openNotes(page: Page, deck: string) {
+  await page.getByRole('button', { name: `Mở ghi chú: ${deck}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Ghi chú/ })).toBeVisible();
+}
+
+async function addNote(
+  page: Page,
+  input: {
+    expression: string;
+    reading: string;
+    meaning: string;
+    example?: string;
+  },
+) {
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Ghi chú mới' })).toBeVisible();
+  await dialog.getByLabel('Biểu thức', { exact: true }).fill(input.expression);
+  await dialog.getByLabel('Cách đọc', { exact: true }).fill(input.reading);
+  await dialog.getByLabel('Nghĩa (VI)', { exact: true }).fill(input.meaning);
+  if (input.example) {
+    await dialog.getByLabel('Ví dụ (JP)', { exact: true }).fill(input.example);
+  }
+  await dialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function goDecks(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Bộ thẻ', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+}
 
 test('create and reload', async ({ page }) => {
   await page.goto('/');
@@ -176,6 +229,76 @@ test('edit and delete', async ({ page }) => {
 
   await guardDialog.getByRole('button', { name: 'Huỷ' }).click();
   await expect(guardDialog).toBeHidden();
+});
+
+test('deck: quick study', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Học nhanh ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+  const example = '旅行の準備をします。';
+
+  await page.goto('/');
+  await createQuickDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example });
+
+  await goDecks(page);
+  await deckCard(page, deck)
+    .getByRole('button', { name: `Học nhanh Flashcard: ${deck}` })
+    .click();
+
+  await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bắt đầu học' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText(expression);
+
+  await page.keyboard.press('Space');
+  await expect(page.getByText(meaning)).toBeVisible();
+  await page.getByRole('button', { name: /^Được / }).click();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toBeVisible();
+});
+
+test('deck: quick study updates stats', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const deck = `Học nhanh ${stamp}`;
+  const expression = '準備';
+  const reading = 'じゅんび';
+  const meaning = 'Chuẩn bị';
+  const example = '旅行の準備をします。';
+
+  await page.goto('/');
+  await createQuickDeck(page, deck);
+  await openNotes(page, deck);
+  await addNote(page, { expression, reading, meaning, example });
+
+  await goDecks(page);
+  await deckCard(page, deck)
+    .getByRole('button', { name: `Học nhanh Flashcard: ${deck}` })
+    .click();
+
+  await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByText(meaning)).toBeVisible();
+  await page.getByRole('button', { name: /^Được / }).click();
+
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText('2 mới');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const quick = deckCard(page, deck).getByRole('group', { name: `Học nhanh: ${deck}` });
+  await expect(quick).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const rightEdges = await quick.getByRole('button').evaluateAll((buttons) => (
+    buttons.map((button) => button.getBoundingClientRect().right)
+  ));
+  expect(rightEdges).toHaveLength(3);
+  for (const right of rightEdges) {
+    expect(right).toBeLessThanOrEqual(390);
+  }
 });
 
 test('persistence warning', async ({ page }) => {

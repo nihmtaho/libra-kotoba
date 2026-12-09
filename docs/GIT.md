@@ -40,6 +40,13 @@ Rules:
 - Examples: `feat(decks): add nested deck tree`, `fix(typing): ignore Enter while composing`.
 - No AI co-author trailer and no "Generated with ..." line. `.githooks/commit-msg` rejects both.
 
+## Checks
+
+- Every commit runs `.githooks/pre-commit` → `npm run verify`: `oxlint`, `tsc --noEmit` and `node --test src/lib/*.test.ts`. A red check blocks the commit.
+- Every push runs `.githooks/pre-push` → `npm run test:e2e`. E2E stays out of pre-commit because it starts Vite and a browser; run it at task checkpoints and before merge.
+- `git commit --no-verify` and `git push --no-verify` bypass once. Do not use them to land red code.
+- TypeScript is 7.x, so `typescript-eslint` (peer `<6.1`) is not usable yet; lint uses `oxlint` with React hooks rules.
+
 ## Versions
 
 SemVer tags on `main`: `vMAJOR.MINOR.PATCH`, starting at `v0.1.0`. The version will live in `package.json` once the app is scaffolded. A breaking change bumps MAJOR, a feature MINOR, a fix PATCH.

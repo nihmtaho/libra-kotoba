@@ -13,7 +13,7 @@ const Nav = styled.nav`
     left: 0;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid ${({ theme }) => theme.color.line};
     background: rgba(10, 11, 10, .93);

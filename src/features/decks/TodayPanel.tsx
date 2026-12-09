@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import type { Totals } from '../../state/decks';
+import type { LibraryTotals } from '../../db/types';
 import { Card } from '../../ui/Card';
 
 const Panel = styled(Card)`
@@ -96,7 +96,7 @@ const RingInner = styled.div`
   }
 `;
 
-export function TodayPanel({ totals }: { totals: Totals }) {
+export function TodayPanel({ totals }: { totals: LibraryTotals }) {
   const progress = totals.totalNotes > 0
     ? Math.round((totals.dueCount / totals.totalNotes) * 100)
     : 0;

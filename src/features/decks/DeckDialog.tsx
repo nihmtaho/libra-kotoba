@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { DeckWithStats, Language } from '../../db/types';
+import { DEFAULT_DECK_CONFIG } from '../../lib/srs';
 import { createDeckAtom, updateDeckAtom } from '../../state/decks';
 import { Button } from '../../ui/Button';
 import { ErrorText, Field, Hint, Input, Label, Select, TextArea } from '../../ui/Field';
@@ -59,6 +60,16 @@ const Row = styled.div`
   }
 `;
 
+const ConfigGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
 const Actions = styled.div`
   display: flex;
   justify-content: flex-end;
@@ -84,13 +95,12 @@ function subtreeIds(decks: DeckWithStats[], rootId: number): Set<number> {
 }
 
 export interface DeckDialogProps {
-  open: boolean;
   decks: DeckWithStats[];
   deck?: DeckWithStats | null;
   onClose: () => void;
 }
 
-export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
+export function DeckDialog({ decks, deck, onClose }: DeckDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const createDeck = useSetAtom(createDeckAtom);
@@ -100,6 +110,15 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
   const [glyph, setGlyph] = useState(deck?.glyph ?? '会');
   const [description, setDescription] = useState(deck?.description ?? '');
   const [parentId, setParentId] = useState<number | null>(deck?.parentId ?? null);
+  const [newPerDay, setNewPerDay] = useState(String(
+    deck?.config.newPerDay ?? DEFAULT_DECK_CONFIG.newPerDay,
+  ));
+  const [reviewsPerDay, setReviewsPerDay] = useState(String(
+    deck?.config.reviewsPerDay ?? DEFAULT_DECK_CONFIG.reviewsPerDay,
+  ));
+  const [desiredRetention, setDesiredRetention] = useState(String(
+    deck?.config.desiredRetention ?? DEFAULT_DECK_CONFIG.desiredRetention,
+  ));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,17 +128,10 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-      requestAnimationFrame(() => nameRef.current?.focus());
-    }
-
-    if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    requestAnimationFrame(() => nameRef.current?.focus());
+  }, []);
 
   function changeLanguage(next: Language) {
     setLanguage(next);
@@ -145,6 +157,31 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
       return;
     }
 
+    const config = {
+      newPerDay: Number(newPerDay),
+      reviewsPerDay: Number(reviewsPerDay),
+      desiredRetention: Number(desiredRetention),
+    };
+
+    if (!Number.isInteger(config.newPerDay) || config.newPerDay < 0) {
+      setError('Thẻ mới mỗi ngày phải là số nguyên không âm.');
+      return;
+    }
+
+    if (!Number.isInteger(config.reviewsPerDay) || config.reviewsPerDay < 0) {
+      setError('Lượt ôn mỗi ngày phải là số nguyên không âm.');
+      return;
+    }
+
+    if (
+      !Number.isFinite(config.desiredRetention)
+      || config.desiredRetention < 0.5
+      || config.desiredRetention > 0.99
+    ) {
+      setError('Tỉ lệ nhớ phải từ 0.5 đến 0.99.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
@@ -155,13 +192,15 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
         glyph: glyph.trim() || (language === 'ja' ? '会' : 'EN'),
         description: description.trim(),
         parentId,
+        config,
       };
 
-      if (deck) await updateDeck(deck.id, input);
-      else await createDeck(input);
+      const result = deck ? await updateDeck(deck.id, input) : await createDeck(input);
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
       onClose();
-    } catch {
-      setError('Không lưu được bộ thẻ. Thử lại.');
     } finally {
       setSaving(false);
     }
@@ -243,6 +282,44 @@ export function DeckDialog({ open, decks, deck, onClose }: DeckDialogProps) {
             ))}
           </Select>
         </Field>
+
+        <ConfigGrid>
+          <Field>
+            <Label htmlFor="deck-new-per-day">Thẻ mới mỗi ngày</Label>
+            <Input
+              id="deck-new-per-day"
+              type="number"
+              min={0}
+              step={1}
+              value={newPerDay}
+              onChange={(event) => setNewPerDay(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <Label htmlFor="deck-reviews-per-day">Lượt ôn mỗi ngày</Label>
+            <Input
+              id="deck-reviews-per-day"
+              type="number"
+              min={0}
+              step={1}
+              value={reviewsPerDay}
+              onChange={(event) => setReviewsPerDay(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <Label htmlFor="deck-retention">Tỉ lệ nhớ</Label>
+            <Input
+              id="deck-retention"
+              type="number"
+              min={0.5}
+              max={0.99}
+              step={0.01}
+              value={desiredRetention}
+              onChange={(event) => setDesiredRetention(event.target.value)}
+            />
+            <Hint>0.5–0.99</Hint>
+          </Field>
+        </ConfigGrid>
 
         {error ? <ErrorText id="deck-error" role="alert">{error}</ErrorText> : null}
 

@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 import { repositoryLabel } from '../db';
-import type { Totals } from '../state/decks';
+import type { LibraryTotals } from '../db/types';
 import type { View } from '../state/ui';
 import { Icon } from './icons';
 import { navItems } from './navItems';
@@ -128,7 +128,7 @@ const Version = styled.span`
 export interface RailProps {
   view: View;
   onNavigate: (view: View) => void;
-  totals: Totals;
+  totals: LibraryTotals;
 }
 
 export function Rail({ view, onNavigate, totals }: RailProps) {

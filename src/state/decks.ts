@@ -1,35 +1,14 @@
 import { atom } from 'jotai';
+import { unwrap } from 'jotai/utils';
 import { repository, resetRepository } from '../db';
-import type { CreateDeckInput, DeleteDeckStrategy, DeckWithStats, UpdateDeckInput } from '../db/types';
+import type { CreateDeckInput, DeleteDeckStrategy, LibraryTotals, UpdateDeckInput } from '../db/types';
 
-export interface Totals {
-  deckCount: number;
-  newCount: number;
-  dueCount: number;
-  totalNotes: number;
-}
-
-export const emptyTotals: Totals = {
+export const emptyTotals: LibraryTotals = {
   deckCount: 0,
   newCount: 0,
   dueCount: 0,
   totalNotes: 0,
 };
-
-export function totalsOf(decks: DeckWithStats[]): Totals {
-  return decks.reduce<Totals>(
-    (totals, deck) => ({
-      deckCount: totals.deckCount + 1,
-      // Parent stats already include descendants; sum roots only to avoid double counting.
-      newCount: totals.newCount + (deck.parentId === null ? deck.stats.newCount : 0),
-      dueCount: totals.dueCount + (deck.parentId === null ? deck.stats.dueCount : 0),
-      totalNotes: totals.totalNotes + (deck.parentId === null ? deck.stats.totalNotes : 0),
-    }),
-    emptyTotals,
-  );
-}
-
-export const totalsAtom = atom<Totals>(emptyTotals);
 
 export const dbVersionAtom = atom(0);
 
@@ -59,25 +38,38 @@ export const decksAtom = atom(async (get) => {
   return repository.listDecks();
 });
 
+const libraryTotalsSource = atom(async (get) => {
+  get(dbVersionAtom);
+  try {
+    return await repository.libraryTotals();
+  } catch {
+    // Chrome stats are decorative; the deck list surfaces the real storage error.
+    return emptyTotals;
+  }
+});
+
+export const totalsAtom = unwrap(libraryTotalsSource, () => emptyTotals);
+
 export const createDeckAtom = atom(null, async (_get, set, input: CreateDeckInput) => {
-  const deck = await repository.createDeck(input);
-  set(dbVersionAtom, (version) => version + 1);
-  return deck;
+  const result = await repository.createDeck(input);
+  if (result.ok) set(dbVersionAtom, (version) => version + 1);
+  return result;
 });
 
 export const updateDeckAtom = atom(
   null,
   async (_get, set, id: number, input: UpdateDeckInput) => {
-    const deck = await repository.updateDeck(id, input);
-    set(dbVersionAtom, (version) => version + 1);
-    return deck;
+    const result = await repository.updateDeck(id, input);
+    if (result.ok) set(dbVersionAtom, (version) => version + 1);
+    return result;
   },
 );
 
 export const deleteDeckAtom = atom(
   null,
   async (_get, set, id: number, strategy: DeleteDeckStrategy) => {
-    await repository.deleteDeck(id, strategy);
-    set(dbVersionAtom, (version) => version + 1);
+    const result = await repository.deleteDeck(id, strategy);
+    if (result.ok) set(dbVersionAtom, (version) => version + 1);
+    return result;
   },
 );
