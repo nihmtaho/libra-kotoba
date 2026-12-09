@@ -4,10 +4,11 @@ import type { BackupData, CardRecord, DeckWithStats, MediaRecord, Note, NoteFiel
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../lib/backup';
 import { collectMediaIds, mergeFields, noteStatus, removedMediaIds } from '../lib/notes';
 import { DEFAULT_DECK_CONFIG, parseDeckConfig, scheduleCard, startOfDay } from '../lib/srs';
+import { addDays, currentStreak, dayKey } from '../lib/stats';
 let decks: DeckWithStats[] = [];
 let notes: Note[] = [];
 let cards: CardRecord[] = [];
-let reviewLogs: { cardId: number; deckId: number; reviewedAt: number }[] = [];
+let reviewLogs: { cardId: number; deckId: number; reviewedAt: number; rating: number }[] = [];
 let media = new Map<number, MediaRecord>();
 let nextId = 1;
 let nextNoteId = 1;
@@ -337,7 +338,12 @@ export const memoryRepository: Repository = {
       );
       const updated: CardRecord = { ...card, ...schedule };
       cards = cards.map((item) => (item.id === updated.id ? updated : item));
-      reviewLogs = [...reviewLogs, { cardId: card.id, deckId: note.deckId, reviewedAt: input.now }];
+      reviewLogs = [...reviewLogs, {
+        cardId: card.id,
+        deckId: note.deckId,
+        reviewedAt: input.now,
+        rating: input.rating,
+      }];
       return { ok: true, value: { ...updated } };
     } catch (error) {
       return {
@@ -348,6 +354,50 @@ export const memoryRepository: Repository = {
         },
       };
     }
+  },
+  async getStats(input) {
+    const today = startOfDay(input.now);
+    const since = addDays(today, -364);
+    const retentionSince = addDays(today, -(input.retentionDays - 1));
+    const deckIds = input.deckId === null ? null : subtreeOf(input.deckId);
+
+    const heatmapCounts = new Map<string, number>();
+    for (const log of reviewLogs) {
+      if (log.reviewedAt < since) continue;
+      const key = dayKey(log.reviewedAt);
+      heatmapCounts.set(key, (heatmapCounts.get(key) ?? 0) + 1);
+    }
+    const heatmap = [...heatmapCounts.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([day, count]) => ({ day, count }));
+
+    const scopedLogs = reviewLogs.filter((log) => (
+      log.reviewedAt >= retentionSince && (deckIds === null || deckIds.has(log.deckId))
+    ));
+    const retention = {
+      reviews: scopedLogs.length,
+      remembered: scopedLogs.filter((log) => log.rating > 1).length,
+    };
+
+    const forecastCounts = new Map<string, number>();
+    const end = addDays(today, 30);
+    for (const card of cards) {
+      if (card.state === 0 || card.due >= end) continue;
+      const key = dayKey(Math.max(card.due, today));
+      forecastCounts.set(key, (forecastCounts.get(key) ?? 0) + 1);
+    }
+    const forecast = [...forecastCounts.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([day, count]) => ({ day, count }));
+
+    const days = [...new Set(reviewLogs.map((log) => dayKey(log.reviewedAt)))];
+    return {
+      now: input.now,
+      heatmap,
+      retention,
+      forecast,
+      streak: currentStreak(days, dayKey(input.now)),
+    };
   },
   async putMedia(input) {
     const record: MediaRecord = {
@@ -408,7 +458,7 @@ export const memoryRepository: Repository = {
         id: index + 1,
         card_id: log.cardId,
         mode: null,
-        rating: null,
+        rating: log.rating,
         reviewed_at: log.reviewedAt,
         elapsed_ms: null,
       })),
@@ -485,7 +535,12 @@ export const memoryRepository: Repository = {
         const noteId = row.card_id === null ? undefined : cardNote.get(row.card_id);
         const deckId = noteId === undefined ? undefined : noteDeck.get(noteId);
         if (row.reviewed_at === null || deckId === undefined || row.card_id === null) return [];
-        return [{ cardId: row.card_id, deckId, reviewedAt: row.reviewed_at }];
+        return [{
+          cardId: row.card_id,
+          deckId,
+          reviewedAt: row.reviewed_at,
+          rating: row.rating ?? 0,
+        }];
       });
 
       media = new Map(backup.media.map((row) => {

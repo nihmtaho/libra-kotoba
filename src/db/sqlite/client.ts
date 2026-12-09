@@ -1,6 +1,6 @@
 import type { Repository } from '../repository';
 import { aggregateStats } from '../types';
-import type { AppError, ApkgReport, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, ImportNote, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, ApkgReport, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, DeckWithStats, ImportNote, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, Result, ReviewCardInput, StatsInput, StatsSnapshot, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import type { DeckJson } from '../../lib/deck-io';
 import type { DeckRecord, WorkerRequest, WorkerRequestPayload, WorkerResponse } from './protocol';
 
@@ -108,6 +108,9 @@ export class SqliteRepository implements Repository {
   }
   async reviewCard(input: ReviewCardInput): Promise<Result<CardRecord>> {
     return this.write(() => this.request<CardRecord>({ type: 'reviewCard', input }));
+  }
+  async getStats(input: StatsInput): Promise<StatsSnapshot> {
+    return this.request<StatsSnapshot>({ type: 'getStats', input });
   }
 
   async putMedia(input: PutMediaInput): Promise<MediaRecord> {

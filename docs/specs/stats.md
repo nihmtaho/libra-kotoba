@@ -14,7 +14,7 @@ Người học chỉ thấy số thẻ đến hạn hiện tại, không biết 
 
 ## Structure
 - `src/db/queries/stats-*.sql` — bốn truy vấn aggregate: heatmap theo ngày local, retention theo subtree + mốc thời gian, forecast 30 ngày, danh sách ngày có ôn cho streak. Không kéo `review_logs` thô lên UI.
-- `src/db/{types,repository,memory}.ts`, `src/db/sqlite/{protocol,client,worker}.ts` — thêm `getStats(input): Promise<StatsSnapshot>`; `input = { deckId: number | null, retentionDays: 30 | 90 | 365, now: number }`, `StatsSnapshot = { heatmap: { day, count }[], retention: { reviews, remembered }, forecast: { day, count }[], streak: number }`. Một RPC, một lần đọc DB.
+- `src/db/{types,repository,memory}.ts`, `src/db/sqlite/{protocol,client,worker}.ts` — thêm `getStats(input): Promise<StatsSnapshot>`; `input = { deckId: number | null, retentionDays: 30 | 90 | 365, now: number }`, `StatsSnapshot = { now, heatmap: { day, count }[], retention: { reviews, remembered }, forecast: { day, count }[], streak: number }`. Một RPC, một lần đọc DB.
 - `src/lib/stats.ts` — thuần: `currentStreak(days, today)`, `heatmapDays(now, days)`, `forecastDays(now, days)`; unit test bằng `node:test`.
 - `src/state/stats.ts` — async atom phụ thuộc `dbVersionAtom`, giữ lựa chọn deck/khoảng trong atom UI.
 - `src/features/stats/StatsView.tsx` — PageHeader, heatmap, streak, retention, forecast; dùng `Card`, `Pill`, `EmptyState` sẵn có.

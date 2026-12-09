@@ -189,6 +189,27 @@ export interface ReviewCardInput {
   elapsedMs: number;
 }
 
+export type RetentionDays = 30 | 90 | 365;
+
+export interface StatsInput {
+  deckId: number | null;
+  retentionDays: RetentionDays;
+  now: number;
+}
+
+export interface DayCount {
+  day: string;
+  count: number;
+}
+
+export interface StatsSnapshot {
+  now: number;
+  heatmap: DayCount[];
+  retention: { reviews: number; remembered: number };
+  forecast: DayCount[];
+  streak: number;
+}
+
 // Raw table rows, snake_case, so a restore can insert them unchanged.
 export interface BackupDeck {
   id: number;

@@ -27,6 +27,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - "Right" on 2026-12-05 (DATA backup): `npm run verify` (63 unit tests), `npm run build` and `npm run test:e2e` (27 tests) pass. Export/restore round-trips decks, notes, cards (including the FSRS day fields), review logs and media through JSON+gzip; restore is transactional and confirmed; the 7-day reminder and invalid-file path are covered. Large-media restore and Safari/Firefox remain manual.
 - "Right" on 2026-12-05 (DATA deck IO): `npm run verify` (73 unit tests), `npm run build` and `npm run test:e2e` (30 tests) pass. Deck JSON/CSV export and import, header mapping, CSV quoting/newlines, all-or-nothing row errors, invalid JSON and 390px layout are covered; media refs are stripped from shared deck JSON.
 - "Right" on 2026-12-05 (DATA `.apkg`): `npm run verify` (84 unit tests), `npm run build` and `npm run test:e2e` (34 tests) pass. A `.apkg` ZIP is read with fflate, the Anki SQLite is deserialized with sqlite-wasm, decks/note types/notes/cards are imported in one transaction, per-model note types render in the notes table, and typing resolves fields by role. `collection.anki21b`, media and Anki HTML fidelity remain out of scope.
+- "Right" on 2026-12-09 (STATS): `npm run verify` (93 unit tests), `npm run build` and `npm run test:e2e` (35 tests) pass. Heatmap 365 days, current streak, retention by deck subtree and 30/90/365 days, forecast 30 days and empty states are covered; the 390px stats layout and keyboard controls are covered by e2e. Manual keyboard/mobile checks remain.
 
 ## Module map
 
@@ -36,9 +37,9 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `docs/design/DESIGN.md`, `COMPONENTS.md`, `styleguide.*` | Source of truth for UI: design rules, component contracts and live browser styleguide. | Rules are prose; the static styleguide does not enforce them in code, so app components can drift unless checked. |
 | `docs/kotoba_deck/*` | Interactive HTML mockup: shell, study loops, mascot. | Reference only: hand-written JS/CSS, `localStorage` and fake FSRS; not the app. |
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
-| `src/features/` | Deck list, create/edit/delete dialogs, parent label, quick-study actions; notes table/form/dialogs, furigana and media; flashcard, typing, cloze and dialogue sessions with summary; data backup section. | No import/export or `.apkg`; stats/PWA/sync views not built. |
+| `src/features/` | Deck list, create/edit/delete dialogs, parent label, quick-study actions; notes table/form/dialogs, furigana and media; flashcard, typing, cloze and dialogue sessions with summary; data backup, deck JSON/CSV and `.apkg` import; stats view (heatmap, retention, forecast, streak). | No PWA/sync views. |
 | `src/features/data/`, `src/lib/backup.ts`, `src/lib/deck-io.ts`, `src/lib/apkg.ts` | Versioned JSON+gzip backup/restore, 7-day reminder, deck JSON/CSV export-import, Anki `.apkg` import with per-model note types. | No `.apkg` media/revlog, no `collection.anki21b`, no Anki HTML fidelity, no media in shared deck files. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–3, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, backup export/restore. | No stats queries, settings atom (STATE-6) or sync yet. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–3, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, stats queries (heatmap/retention/forecast/streak), backup export/restore. | No settings atom (STATE-6) or sync yet. |
 
 ## Features
 
@@ -59,7 +60,7 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
 | PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
-| Stats: heatmap, retention, forecast, streak (STATS-1–4) | planned | spec written 2026-12-09; not implemented | [spec](specs/stats.md) · [PRD](prd/PRD.md) §2.8 |
+| Stats: heatmap, retention, forecast, streak (STATS-1–4) | done | STATS-1–4 complete (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
 | Optional self-hosted Go sync (SYNC-1–4) | planned | not started | `docs/prd/PRD.md` §2.9 |
 | Tauri desktop build (DESK-1–3) | planned | not started | `docs/prd/PRD.md` §2.10 |
 | Offline JMdict lookup (DICT-1–3) | planned | not started | `docs/prd/PRD.md` §2.11 |
@@ -89,5 +90,5 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 
 ## Next
 
-1. Write the tasks for the STATS spec and implement it.
-2. Then PWA offline shell, file-based sync, Tauri and offline JMdict (PWA, SYNC, DESK, DICT).
+1. PWA offline shell (PWA-1–4).
+2. Then file-based sync, Tauri and offline JMdict (SYNC, DESK, DICT).
