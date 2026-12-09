@@ -15,4 +15,5 @@ export const navItems: NavItem[] = [
   { view: 'type', label: 'Gõ từ', shortLabel: 'gõ', icon: 'type' },
   { view: 'cloze', label: 'Cloze', shortLabel: 'cloze', icon: 'cloze' },
   { view: 'dialogue', label: 'Hội thoại', shortLabel: 'thoại', icon: 'notes' },
+  { view: 'stats', label: 'Thống kê', shortLabel: 'số liệu', icon: 'stats' },
 ];

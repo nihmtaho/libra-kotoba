@@ -10,7 +10,8 @@ export type IconName =
   | 'close'
   | 'arrow'
   | 'search'
-  | 'trash';
+  | 'trash'
+  | 'stats';
 
 const paths: Record<IconName, ReactNode> = {
   decks: (
@@ -61,6 +62,11 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M9 7V5.5h6V7" />
       <path d="m7 7 .8 12h8.4L17 7" />
       <path d="M10 11v5M14 11v5" />
+    </>
+  ),
+  stats: (
+    <>
+      <path d="M4 20V11M10 20V4M16 20v-6M22 20H2" />
     </>
   ),
 };

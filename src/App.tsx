@@ -8,6 +8,7 @@ import { ComingSoon } from './features/study/ComingSoon';
 import { DialogueView } from './features/study/DialogueView';
 import { FlashcardsView } from './features/study/FlashcardsView';
 import { TypingView } from './features/study/TypingView';
+import { StatsView } from './features/stats/StatsView';
 import {
   persistenceAtom,
   requestPersistAtom,
@@ -93,7 +94,9 @@ export default function App() {
                     ? <ClozeView />
                     : view === 'dialogue'
                       ? <DialogueView />
-                      : <ComingSoon view={view} />}
+                      : view === 'stats'
+                        ? <StatsView />
+                        : <ComingSoon view={view} />}
         </Suspense>
       </ErrorBoundary>
     </AppShell>

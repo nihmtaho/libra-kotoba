@@ -203,6 +203,7 @@ export interface DayCount {
 }
 
 export interface StatsSnapshot {
+  now: number;
   heatmap: DayCount[];
   retention: { reviews: number; remembered: number };
   forecast: DayCount[];

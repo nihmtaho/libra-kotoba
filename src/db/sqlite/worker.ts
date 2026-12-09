@@ -83,6 +83,7 @@ function getStats(db: Database, input: StatsInput): StatsSnapshot {
   ));
 
   return {
+    now: input.now,
     heatmap,
     retention: {
       reviews: Number(retention?.reviews ?? 0),

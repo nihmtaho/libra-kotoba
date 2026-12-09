@@ -392,6 +392,7 @@ export const memoryRepository: Repository = {
 
     const days = [...new Set(reviewLogs.map((log) => dayKey(log.reviewedAt)))];
     return {
+      now: input.now,
       heatmap,
       retention,
       forecast,

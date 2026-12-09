@@ -7,7 +7,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
 import { Pill } from '../../ui/Pill';
 
-type StudyView = Exclude<View, 'decks'>;
+type StudyView = Exclude<View, 'decks' | 'stats'>;
 
 const copy: Record<StudyView, { eyebrow: string; title: string; body: string }> = {
   notes: {
