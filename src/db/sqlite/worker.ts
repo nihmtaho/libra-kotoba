@@ -4,10 +4,15 @@ import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import { unzipSync } from 'fflate';
 import deckStatsSql from '../queries/deck-stats.sql?raw';
 import libraryTotalsSql from '../queries/library-totals.sql?raw';
+import statsForecastSql from '../queries/stats-forecast.sql?raw';
+import statsHeatmapSql from '../queries/stats-heatmap.sql?raw';
+import statsRetentionSql from '../queries/stats-retention.sql?raw';
+import statsStreakSql from '../queries/stats-streak.sql?raw';
 import { runMigrations } from '../migrations';
+import { addDays, currentStreak, dayKey } from '../../lib/stats';
 import type { AnkiModel, AnkiModelField, AnkiModelTemplate, MappedAnkiDeck, MappedAnkiModel } from '../../lib/apkg';
 import { inferLanguage, mapAnkiDecks, mapAnkiModel, mapAnkiNote, splitAnkiTags } from '../../lib/apkg';
-import type { ApkgReport, AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { ApkgReport, AppError, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteField, NoteFields, NoteTemplate, NoteType, PutMediaInput, ReviewCardInput, StatsInput, StatsSnapshot, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../../lib/backup';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
@@ -59,6 +64,33 @@ function deckStats(db: Database): Map<number, StatCounts> {
       totalNotes: Number(row.total_notes),
     },
   ]));
+}
+
+function getStats(db: Database, input: StatsInput): StatsSnapshot {
+  const today = startOfDay(input.now);
+  const heatmap = db.selectObjects(statsHeatmapSql, [addDays(today, -364)]).flatMap((row) => (
+    row.day == null ? [] : [{ day: String(row.day), count: Number(row.count ?? 0) }]
+  ));
+  const retention = db.selectObject(statsRetentionSql, [
+    input.deckId,
+    addDays(today, -(input.retentionDays - 1)),
+  ]);
+  const forecast = db.selectObjects(statsForecastSql, [today, addDays(today, 30)]).flatMap((row) => (
+    row.day == null ? [] : [{ day: String(row.day), count: Number(row.count ?? 0) }]
+  ));
+  const days = db.selectObjects(statsStreakSql).flatMap((row) => (
+    row.day == null ? [] : [String(row.day)]
+  ));
+
+  return {
+    heatmap,
+    retention: {
+      reviews: Number(retention?.reviews ?? 0),
+      remembered: Number(retention?.remembered ?? 0),
+    },
+    forecast,
+    streak: currentStreak(days, dayKey(input.now)),
+  };
 }
 
 function toRecord(row: Record<string, SqlValue>, stats: Map<number, StatCounts>): DeckRecord {
@@ -1419,6 +1451,9 @@ async function handle(request: WorkerRequest): Promise<void> {
         break;
       case 'reviewCard':
         respond({ id: request.id, ok: true, data: reviewCard(db, request.input) });
+        break;
+      case 'getStats':
+        respond({ id: request.id, ok: true, data: getStats(db, request.input) });
         break;
       case 'putMedia': {
         const record = putMedia(db, request.input);

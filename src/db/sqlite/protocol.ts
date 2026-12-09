@@ -1,4 +1,4 @@
-import type { AppError, ApkgReport, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeckConfig, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
+import type { AppError, ApkgReport, BackupData, CardRecord, CreateDeckInput, CreateNoteInput, DeckConfig, DeleteDeckStrategy, ImportNote, Language, LibraryTotals, MediaRecord, Note, NoteType, PutMediaInput, ReviewCardInput, StatsInput, StatsSnapshot, StudyCard, UpdateDeckInput, UpdateNoteInput } from '../types';
 import type { DeckJson } from '../../lib/deck-io';
 
 export interface DeckRecord {
@@ -29,6 +29,7 @@ export type WorkerRequestPayload =
   | { type: 'deleteNote'; noteId: number }
   | { type: 'listStudyCards'; deckId: number; now: number; templateSuffix?: string }
   | { type: 'reviewCard'; input: ReviewCardInput }
+  | { type: 'getStats'; input: StatsInput }
   | { type: 'putMedia'; input: PutMediaInput }
   | { type: 'getMedia'; mediaId: number }
   | { type: 'libraryTotals' }
@@ -40,5 +41,5 @@ export type WorkerRequestPayload =
 export type WorkerRequest = WorkerRequestPayload & { id: number };
 
 export type WorkerResponse =
-  | { id: number; ok: true; data: ApkgReport | BackupData | DeckRecord | DeckRecord[] | LibraryTotals | NoteType[] | Note | Note[] | MediaRecord | StudyCard[] | CardRecord | number | string | null }
+  | { id: number; ok: true; data: ApkgReport | BackupData | DeckRecord | DeckRecord[] | LibraryTotals | NoteType[] | Note | Note[] | MediaRecord | StudyCard[] | CardRecord | StatsSnapshot | number | string | null }
   | { id: number; ok: false; error: AppError };
