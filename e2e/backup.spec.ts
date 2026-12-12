@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 function deckCard(page: Page, name: string) {
-  return page.getByRole('article').filter({
+  return page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 }
@@ -11,7 +11,22 @@ function deckLink(page: Page, name: string) {
   return page.getByRole('button', { name: `Mở ghi chú: ${name}` });
 }
 
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
+async function goSettings(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Cài đặt', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible();
+}
+
 async function createDeck(page: Page, name: string) {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -23,13 +38,6 @@ async function createDeck(page: Page, name: string) {
 async function openNotes(page: Page, deck: string) {
   await deckLink(page, deck).click();
   await expect(page.getByRole('heading', { level: 1, name: /Ghi chú/ })).toBeVisible();
-}
-
-async function goDecks(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Bộ thẻ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
 }
 
 test('backup: export and restore', async ({ page }, testInfo) => {
@@ -62,16 +70,17 @@ test('backup: export and restore', async ({ page }, testInfo) => {
   await noteDialog.getByRole('button', { name: 'Thêm ghi chú' }).click();
   await expect(noteDialog).toBeHidden();
 
-  await goDecks(page);
+  await goLibrary(page);
   await deckCard(page, firstDeck)
     .getByRole('button', { name: `Học nhanh Flashcard: ${firstDeck}` })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: /^Được / }).click();
-  await goDecks(page);
-  await expect(deckCard(page, firstDeck)).toContainText('2 mới');
+  await goLibrary(page);
+  await expect(deckCard(page, firstDeck)).toContainText(/2\s*mới/);
 
+  await goSettings(page);
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Sao lưu dữ liệu' }).click();
   const download = await downloadPromise;
@@ -79,24 +88,27 @@ test('backup: export and restore', async ({ page }, testInfo) => {
   const backupPath = testInfo.outputPath('backup.json.gz');
   await download.saveAs(backupPath);
 
+  await goLibrary(page);
   await createDeck(page, secondDeck);
   await expect(deckLink(page, secondDeck)).toBeVisible();
 
-  await page.locator('input[type="file"]').setInputFiles(backupPath);
+  await goSettings(page);
+  await page.getByLabel('Chọn tệp sao lưu').setInputFiles(backupPath);
   const restoreDialog = page.getByRole('dialog');
   await expect(restoreDialog.getByRole('heading', { name: 'Khôi phục dữ liệu?' })).toBeVisible();
 
   const reloaded = page.waitForEvent('load');
   await restoreDialog.getByRole('button', { name: 'Khôi phục' }).click();
   await reloaded;
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await goLibrary(page);
 
   await expect(deckLink(page, firstDeck)).toBeVisible();
   await expect(deckLink(page, secondDeck)).toHaveCount(0);
-  await expect(deckCard(page, firstDeck)).toContainText('2 mới');
+  await expect(deckCard(page, firstDeck)).toContainText(/2\s*mới/);
 
   await openNotes(page, firstDeck);
-  await page.getByRole('button', { name: `Sửa ${expression}` }).click();
+  await page.getByRole('button', { name: `Tuỳ chọn ${expression}` }).click();
+  await page.getByRole('menuitem', { name: 'Sửa ghi chú' }).click();
   const edit = page.getByRole('dialog');
   await expect(edit.getByRole('img', { name: `Minh hoạ cho ${expression}` })).toBeVisible();
   await edit.getByRole('button', { name: 'Huỷ' }).click();
@@ -107,10 +119,12 @@ test('backup: reminder', async ({ page }) => {
   const stamp = Date.now().toString(36);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await goSettings(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible();
   await expect(page.getByText('Chưa sao lưu dữ liệu.')).toHaveCount(0);
 
   await createDeck(page, `Nhắc ${stamp}`);
+  await goSettings(page);
   await expect(page.getByText('Chưa sao lưu dữ liệu.')).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
@@ -130,23 +144,28 @@ test('backup: invalid file', async ({ page }) => {
 
   await page.goto('/');
   await createDeck(page, deck);
+  await goSettings(page);
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Chọn tệp sao lưu').setInputFiles({
     name: 'khong-hop-le.json',
     mimeType: 'application/json',
     buffer: Buffer.from('{"format":"khac","version":9}'),
   });
   await expect(page.getByRole('alert')).toContainText('Tệp sao lưu không hợp lệ hoặc khác phiên bản.');
+  await goLibrary(page);
   await expect(deckLink(page, deck)).toBeVisible();
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await goSettings(page);
+  await page.getByLabel('Chọn tệp sao lưu').setInputFiles({
     name: 'khong-phai-json.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('không phải JSON'),
   });
   await expect(page.getByRole('alert')).toContainText('Không đọc được tệp sao lưu.');
+  await goLibrary(page);
   await expect(deckLink(page, deck)).toBeVisible();
 
+  await goSettings(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Sao lưu dữ liệu' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Khôi phục dữ liệu' })).toBeVisible();

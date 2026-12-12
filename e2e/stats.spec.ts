@@ -2,12 +2,31 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 function deckCard(page: Page, name: string) {
-  return page.getByRole('article').filter({
+  return page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 }
 
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
+async function goFlash(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Hôm nay', exact: true })
+    .click();
+  await page.getByRole('group', { name: 'Chọn chế độ học' })
+    .getByRole('button', { name: 'Flashcard', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Ôn ngay' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Flashcard' })).toBeVisible();
+}
+
 async function createDeck(page: Page, name: string) {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -54,10 +73,7 @@ test('stats: heatmap, streak, retention and forecast', async ({ page }) => {
   await createDeck(page, deck);
   await addNote(page, deck);
 
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Flashcard', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
+  await goFlash(page);
   await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText('準備');
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: /^Được / }).click();
@@ -81,7 +97,7 @@ test('stats: heatmap, streak, retention and forecast', async ({ page }) => {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('navigation', { name: 'Điều hướng di động' })
-    .getByRole('button', { name: 'số liệu' })).toBeVisible();
+    .getByRole('button', { name: 'Thống kê' })).toBeVisible();
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth).toBeLessThanOrEqual(390);
 

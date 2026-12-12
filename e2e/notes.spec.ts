@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 function deckCard(page: Page, name: string) {
-  return page.getByRole('article').filter({
+  return page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 }
@@ -11,7 +11,15 @@ function noteRow(page: Page, expression: string) {
   return page.getByRole('row').filter({ hasText: expression });
 }
 
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
 async function createDeck(page: Page, name: string, language: 'ja' | 'en' = 'ja') {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -29,10 +37,22 @@ async function openNotes(page: Page, deck: string) {
 }
 
 async function goDecks(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Bộ thẻ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await goLibrary(page);
+}
+
+async function editDeck(page: Page, deck: string) {
+  await deckCard(page, deck).getByRole('button', { name: `Tuỳ chọn ${deck}` }).click();
+  await page.getByRole('menuitem', { name: 'Sửa bộ thẻ' }).click();
+}
+
+async function editNote(page: Page, expression: string) {
+  await page.getByRole('button', { name: `Tuỳ chọn ${expression}` }).click();
+  await page.getByRole('menuitem', { name: 'Sửa ghi chú' }).click();
+}
+
+async function deleteNote(page: Page, expression: string) {
+  await page.getByRole('button', { name: `Tuỳ chọn ${expression}` }).click();
+  await page.getByRole('menuitem', { name: 'Xoá ghi chú' }).click();
 }
 
 async function openNewNote(page: Page) {
@@ -82,7 +102,7 @@ test('notes: add and reload', async ({ page }) => {
   await openNotes(page, deck);
 
   await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
-  await expect(page.getByText('Thêm một thẻ mới.')).toBeVisible();
+  await expect(page.getByText('Thêm ghi chú đầu tiên cho bộ thẻ này.')).toBeVisible();
 
   await addNote(page, {
     expression,
@@ -100,11 +120,12 @@ test('notes: add and reload', async ({ page }) => {
   await expect(row).toContainText('#n5');
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('1 ghi chú');
-  await expect(deckCard(page, deck)).toContainText('3 mới');
+  await expect(deckCard(page, deck)).toContainText(/1\s*ghi chú/);
+  await expect(deckCard(page, deck)).toContainText(/3\s*mới/);
 
   await page.reload();
-  await expect(deckCard(page, deck)).toContainText('1 ghi chú');
+  await goDecks(page);
+  await expect(deckCard(page, deck)).toContainText(/1\s*ghi chú/);
   await openNotes(page, deck);
   await expect(noteRow(page, expression)).toContainText('Chuẩn bị');
 
@@ -156,7 +177,7 @@ test('notes: search and filter', async ({ page }) => {
   await expect(noteRow(page, second.expression)).toBeVisible();
 
   await status.selectOption({ label: 'Tất cả trạng thái' });
-  await page.getByRole('heading', { level: 1, name: /Ghi chú/ }).click();
+  await page.getByRole('button', { name: 'Ghi chú', exact: true }).click();
   await page.keyboard.press('/');
   await expect(search).toBeFocused();
 });
@@ -178,7 +199,7 @@ test('notes: edit and delete', async ({ page }) => {
     tags: 'n5',
   });
 
-  await page.getByRole('button', { name: `Sửa ${expression}` }).click();
+  await editNote(page, expression);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Sửa ghi chú' })).toBeVisible();
   await expect(dialog.getByLabel('Biểu thức', { exact: true })).toHaveValue(expression);
@@ -190,10 +211,11 @@ test('notes: edit and delete', async ({ page }) => {
   await expect(noteRow(page, expression)).toContainText('Sửa nghĩa');
 
   await page.reload();
+  await goDecks(page);
   await openNotes(page, deck);
   await expect(noteRow(page, expression)).toContainText('Sửa nghĩa');
 
-  await page.getByRole('button', { name: `Xoá ${expression}` }).click();
+  await deleteNote(page, expression);
   const confirm = page.getByRole('dialog');
   await expect(confirm.getByRole('heading', { name: 'Xoá ghi chú?' })).toBeVisible();
   await expect(confirm).toContainText(expression);
@@ -204,8 +226,8 @@ test('notes: edit and delete', async ({ page }) => {
   await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('0 ghi chú');
-  await expect(deckCard(page, deck)).toContainText('0 mới');
+  await expect(deckCard(page, deck)).toContainText(/0\s*ghi chú/);
+  await expect(deckCard(page, deck)).toContainText(/0\s*mới/);
 });
 
 test('notes: language guard', async ({ page }) => {
@@ -222,7 +244,7 @@ test('notes: language guard', async ({ page }) => {
   });
 
   await goDecks(page);
-  await deckCard(page, deck).getByRole('button', { name: 'Sửa', exact: true }).click();
+  await editDeck(page, deck);
 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Ngôn ngữ').selectOption({ label: 'Tiếng Anh' });
@@ -286,15 +308,16 @@ test('notes: media', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   await page.reload();
+  await goDecks(page);
   await openNotes(page, deck);
-  await page.getByRole('button', { name: `Sửa ${expression}` }).click();
+  await editNote(page, expression);
 
   const edit = page.getByRole('dialog');
   await expect(edit.getByRole('img', { name: `Minh hoạ cho ${expression}` })).toBeVisible();
   await edit.getByRole('button', { name: 'Huỷ' }).click();
   await expect(edit).toBeHidden();
 
-  await page.getByRole('button', { name: `Xoá ${expression}` }).click();
+  await deleteNote(page, expression);
   const confirm = page.getByRole('dialog');
   await confirm.getByRole('button', { name: 'Xoá ghi chú' }).click();
   await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
