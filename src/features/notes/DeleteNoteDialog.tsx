@@ -14,7 +14,7 @@ const Dialog = styled.dialog`
   color: ${({ theme }) => theme.color.ink};
   box-shadow: ${({ theme }) => theme.shadow.dialog};
   &::backdrop {
-    background: rgba(0, 0, 0, .62);
+    background: ${({ theme }) => theme.color.overlay};
     -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
   }

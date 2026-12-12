@@ -2,10 +2,10 @@ import styled from 'styled-components';
 import type { ReactNode } from 'react';
 
 const Root = styled.section`
-  padding: 42px 24px;
-  border: 1px dashed ${({ theme }) => theme.color.line2};
-  border-radius: ${({ theme }) => theme.radius.lg};
-  background: ${({ theme }) => theme.color.panel};
+  padding: 46px 24px;
+  border-top: 1px solid ${({ theme }) => theme.color.line2};
+  border-bottom: 1px solid ${({ theme }) => theme.color.line};
+  background: transparent;
   text-align: center;
 `;
 
@@ -13,19 +13,22 @@ const Title = styled.h2`
   margin: 0 0 8px;
   color: ${({ theme }) => theme.color.ink};
   font-family: ${({ theme }) => theme.font.serif};
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.15;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.015em;
 `;
 
 const Description = styled.p`
-  max-width: 48ch;
+  max-width: 46ch;
   margin: 0 auto;
-  color: ${({ theme }) => theme.color.ink2};
+  color: ${({ theme }) => theme.color.muted};
+  font-size: 13px;
+  line-height: 1.6;
 `;
 
 const Action = styled.div`
-  margin-top: 18px;
+  margin-top: 20px;
 `;
 
 export interface EmptyStateProps {

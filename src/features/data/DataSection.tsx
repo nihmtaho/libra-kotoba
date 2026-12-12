@@ -12,6 +12,7 @@ import { Notice } from '../../ui/Notice';
 import { RestoreDialog } from './RestoreDialog';
 
 const Section = styled.section`
+  max-width: 620px;
   margin-top: 32px;
 `;
 

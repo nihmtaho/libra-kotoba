@@ -6,14 +6,28 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   icon: IconName;
+  activeFor?: View[];
 }
 
 export const navItems: NavItem[] = [
-  { view: 'decks', label: 'Bộ thẻ', shortLabel: 'thẻ', icon: 'decks' },
-  { view: 'notes', label: 'Ghi chú', shortLabel: 'ghi chú', icon: 'notes' },
-  { view: 'flash', label: 'Flashcard', shortLabel: 'flash', icon: 'flash' },
-  { view: 'type', label: 'Gõ từ', shortLabel: 'gõ', icon: 'type' },
-  { view: 'cloze', label: 'Cloze', shortLabel: 'cloze', icon: 'cloze' },
-  { view: 'dialogue', label: 'Hội thoại', shortLabel: 'thoại', icon: 'notes' },
-  { view: 'stats', label: 'Thống kê', shortLabel: 'số liệu', icon: 'stats' },
+  {
+    view: 'today',
+    label: 'Hôm nay',
+    shortLabel: 'Hôm nay',
+    icon: 'today',
+    activeFor: ['flash', 'type', 'cloze', 'dialogue'],
+  },
+  {
+    view: 'decks',
+    label: 'Thư viện',
+    shortLabel: 'Thư viện',
+    icon: 'library',
+    activeFor: ['notes'],
+  },
+  { view: 'stats', label: 'Thống kê', shortLabel: 'Thống kê', icon: 'stats' },
+  { view: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: 'settings' },
 ];
+
+export function isNavActive(item: NavItem, view: View): boolean {
+  return item.view === view || item.activeFor?.includes(view) === true;
+}

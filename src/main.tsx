@@ -1,10 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'jotai';
-import { ThemeProvider } from 'styled-components';
-import App from './App';
-import { theme } from './theme';
-import { GlobalStyle } from './ui/GlobalStyle';
+import { ThemeRoot } from './ui/ThemeRoot';
 
 const root = document.getElementById('root');
 
@@ -15,10 +12,7 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <Provider>
-      <ThemeProvider theme={theme}>
-        <GlobalStyle />
-        <App />
-      </ThemeProvider>
+      <ThemeRoot />
     </Provider>
   </StrictMode>,
 );

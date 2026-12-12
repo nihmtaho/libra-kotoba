@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import type { View } from '../state/ui';
 import { Icon } from './icons';
-import { navItems } from './navItems';
+import { isNavActive, navItems } from './navItems';
 
 const Nav = styled.nav`
   display: none;
@@ -13,10 +13,10 @@ const Nav = styled.nav`
     left: 0;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
     border-top: 1px solid ${({ theme }) => theme.color.line};
-    background: rgba(10, 11, 10, .93);
+    background: ${({ theme }) => theme.color.glass};
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
   }
@@ -27,17 +27,16 @@ const Item = styled.button<{ $active: boolean }>`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   min-height: 52px;
   padding: 4px 2px;
   border: 0;
   border-radius: ${({ theme }) => theme.radius.md};
   background: transparent;
   color: ${({ $active, theme }) => ($active ? theme.color.clay : theme.color.muted)};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 8px;
-  letter-spacing: .06em;
-  text-transform: lowercase;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 10px;
+  letter-spacing: .01em;
 
   &:hover {
     color: ${({ theme }) => theme.color.ink};
@@ -54,7 +53,7 @@ export function Dock({ view, onNavigate }: DockProps) {
   return (
     <Nav aria-label="Điều hướng di động">
       {navItems.map((item) => {
-        const active = item.view === view;
+        const active = isNavActive(item, view);
         return (
           <Item
             key={item.view}

@@ -10,55 +10,41 @@ import { validateDeckJson } from '../../lib/deck-io';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorText } from '../../ui/Field';
-import { PageHeader } from '../../ui/PageHeader';
-import { DataSection } from '../data/DataSection';
+import { Menu } from '../../ui/Menu';
+import { LibraryHeader } from '../library/LibraryHeader';
 import { DeckCard } from './DeckCard';
-import type { QuickStudyOwner } from './DeckCard';
 import { DeckDialog } from './DeckDialog';
 import { DeleteDeckDialog } from './DeleteDeckDialog';
-import { TodayPanel } from './TodayPanel';
 
-const Section = styled.section`
-  margin-top: 32px;
+const Page = styled.div`
+  max-width: 1100px;
 `;
 
-const SectionHead = styled.div`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-
-  h2 {
-    margin: 0;
-    color: ${({ theme }) => theme.color.ink};
-    font-family: ${({ theme }) => theme.font.serif};
-    font-size: 26px;
-    font-weight: 600;
-    line-height: 1.1;
-  }
-`;
-
-const Muted = styled.span`
-  color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-`;
-
-const Grid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
+const DeckList = styled.ul`
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `;
 
 const Report = styled.p`
-  margin: 0 0 14px;
+  display: flex;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid ${({ theme }) => theme.color.line};
   color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.55;
+
+  &::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: ${({ theme }) => theme.color.clay};
+  }
 `;
 
 export function DecksView() {
@@ -96,10 +82,10 @@ export function DecksView() {
     setView('notes');
   }
 
-  function quickStudy(deck: DeckWithStats, owner: QuickStudyOwner) {
+  function quickStudy(deck: DeckWithStats) {
     setCurrentDeck(deck.id);
-    startSession(owner);
-    setView(owner);
+    startSession('flash');
+    setView('flash');
   }
 
   async function importJson(file: File) {
@@ -171,26 +157,22 @@ export function DecksView() {
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="thư viện"
-        title="Bộ thẻ"
+    <Page>
+      <LibraryHeader
+        current="decks"
+        onNavigate={setView}
         meta={`${decks.length} bộ thẻ · ${totals.totalNotes} ghi chú`}
+        counts={{ decks: decks.length, notes: totals.totalNotes }}
         actions={
           <>
-            <Button
-              variant="secondary"
-              onClick={chooseJsonFile}
-            >
-              Nhập deck
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={chooseApkgFile}
-            >
-              Nhập .apkg
-            </Button>
-            {hasDecks ? <Button onClick={openCreate}>Tạo bộ thẻ</Button> : null}
+            <Menu
+              label="Nhập"
+              items={[
+                { label: 'Tệp deck (.json)', onSelect: chooseJsonFile },
+                { label: 'Anki (.apkg)', onSelect: chooseApkgFile },
+              ]}
+            />
+            <Button onClick={openCreate}>Tạo bộ thẻ</Button>
           </>
         }
       />
@@ -202,38 +184,26 @@ export function DecksView() {
         </Report>
       ) : null}
 
-      <TodayPanel totals={totals} />
-
-      <Section>
-        <SectionHead>
-          <h2>Bộ thẻ</h2>
-          <Muted>{hasDecks ? `${decks.length} bộ` : 'chưa có'}</Muted>
-        </SectionHead>
-
-        {!hasDecks ? (
-          <EmptyState
-            title="Chưa có bộ thẻ."
-            description="Tạo bộ thẻ đầu tiên để bắt đầu."
-            action={<Button onClick={openCreate}>Tạo bộ thẻ</Button>}
-          />
-        ) : (
-          <Grid>
-            {decks.map((deck) => (
-              <DeckCard
-                key={deck.id}
-                deck={deck}
-                parentName={deck.parentId === null ? undefined : deckNames.get(deck.parentId)}
-                onOpen={openDeck}
-                onEdit={openEdit}
-                onDelete={setDeletingDeck}
-                onStudy={quickStudy}
-              />
-            ))}
-          </Grid>
-        )}
-      </Section>
-
-      <DataSection hasDecks={hasDecks} />
+      {!hasDecks ? (
+        <EmptyState
+          title="Chưa có bộ thẻ."
+          description="Tạo bộ thẻ đầu tiên, hoặc nhập từ Anki bằng menu Nhập."
+        />
+      ) : (
+        <DeckList aria-label="Bộ thẻ">
+          {decks.map((deck) => (
+            <DeckCard
+              key={deck.id}
+              deck={deck}
+              parentName={deck.parentId === null ? undefined : deckNames.get(deck.parentId)}
+              onOpen={openDeck}
+              onEdit={openEdit}
+              onDelete={setDeletingDeck}
+              onStudy={quickStudy}
+            />
+          ))}
+        </DeckList>
+      )}
 
       {formOpen ? (
         <DeckDialog
@@ -249,6 +219,6 @@ export function DecksView() {
           onClose={() => setDeletingDeck(null)}
         />
       ) : null}
-    </>
+    </Page>
   );
 }

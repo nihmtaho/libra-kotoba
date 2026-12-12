@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 
 export type IconName =
+  | 'today'
+  | 'library'
+  | 'settings'
   | 'decks'
   | 'notes'
   | 'flash'
@@ -11,9 +14,30 @@ export type IconName =
   | 'arrow'
   | 'search'
   | 'trash'
-  | 'stats';
+  | 'stats'
+  | 'chevron'
+  | 'more';
 
 const paths: Record<IconName, ReactNode> = {
+  today: (
+    <>
+      <circle cx="12" cy="10" r="5" />
+      <path d="M3.5 20h17" />
+    </>
+  ),
+  library: (
+    <>
+      <path d="M4 4h5v16H4zM9 4h5v16H9z" />
+      <path d="m14.5 5.3 4.4-.9 2.6 15.2-4.4.8z" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 7h16M4 17h16" />
+      <circle cx="9" cy="7" r="2.2" />
+      <circle cx="15" cy="17" r="2.2" />
+    </>
+  ),
   decks: (
     <>
       <rect x="4" y="4" width="13" height="9" rx="1.5" />
@@ -69,6 +93,8 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M4 20V11M10 20V4M16 20v-6M22 20H2" />
     </>
   ),
+  chevron: <path d="m6 9 6 6 6-6" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

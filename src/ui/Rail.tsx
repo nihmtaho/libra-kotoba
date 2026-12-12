@@ -1,19 +1,16 @@
 import styled from 'styled-components';
-import { repositoryLabel } from '../db';
 import type { LibraryTotals } from '../db/types';
 import type { View } from '../state/ui';
 import { Icon } from './icons';
-import { navItems } from './navItems';
-import { Pill } from './Pill';
+import { isNavActive, navItems } from './navItems';
 
 const Aside = styled.aside`
   position: sticky;
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 26px;
   height: 100vh;
-  padding: 24px 18px 18px;
+  padding: 26px 16px 22px;
   border-right: 1px solid ${({ theme }) => theme.color.line};
   overflow-y: auto;
 
@@ -26,19 +23,19 @@ const Brand = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 8px;
+  padding: 0 8px 28px;
 `;
 
 const Hanko = styled.span`
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1.5px solid ${({ theme }) => theme.color.clay};
-  border-radius: ${({ theme }) => theme.radius.card};
-  color: ${({ theme }) => theme.color.clay};
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid ${({ theme }) => theme.color.sealLine};
+  border-radius: 3px;
+  color: ${({ theme }) => theme.color.seal};
   font-family: ${({ theme }) => theme.font.jp};
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1;
   transform: rotate(-4deg);
 `;
@@ -46,37 +43,36 @@ const Hanko = styled.span`
 const Wordmark = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 
   strong {
     color: ${({ theme }) => theme.color.ink};
     font-family: ${({ theme }) => theme.font.serif};
-    font-size: 18px;
+    font-size: 21px;
     font-weight: 600;
     line-height: 1;
   }
 
   span {
     color: ${({ theme }) => theme.color.muted};
-    font-family: ${({ theme }) => theme.font.mono};
+    font-family: ${({ theme }) => theme.font.sans};
     font-size: 9px;
-    letter-spacing: .19em;
-    text-transform: uppercase;
+    letter-spacing: .14em;
   }
 `;
 
 const Nav = styled.nav`
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 `;
 
 const NavButton = styled.button<{ $active: boolean }>`
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
-  min-height: 38px;
+  min-height: 42px;
   padding: 0 10px;
   border: 0;
   border-radius: ${({ theme }) => theme.radius.md};
@@ -84,11 +80,16 @@ const NavButton = styled.button<{ $active: boolean }>`
   box-shadow: ${({ $active, theme }) => ($active ? `inset 2px 0 0 ${theme.color.clay}` : 'none')};
   color: ${({ $active, theme }) => ($active ? theme.color.ink : theme.color.ink2)};
   font-family: ${({ theme }) => theme.font.sans};
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: ${({ $active }) => ($active ? 500 : 400)};
   text-align: left;
   transition:
     background ${({ theme }) => theme.duration.micro} ${({ theme }) => theme.ease},
     color ${({ theme }) => theme.duration.micro} ${({ theme }) => theme.ease};
+
+  svg {
+    color: ${({ $active, theme }) => ($active ? theme.color.clay : theme.color.muted)};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.color.panel2};
@@ -99,30 +100,19 @@ const NavButton = styled.button<{ $active: boolean }>`
 const Count = styled.span`
   margin-left: auto;
   color: ${({ theme }) => theme.color.clay};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 `;
 
 const Foot = styled.footer`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin-top: auto;
-  padding: 0 8px;
-`;
-
-const FootRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-`;
-
-const Version = styled.span`
+  padding: 20px 10px 0;
+  border-top: 1px solid ${({ theme }) => theme.color.line};
   color: ${({ theme }) => theme.color.faint};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
-  letter-spacing: .08em;
+  font-family: ${({ theme }) => theme.font.serif};
+  font-size: 13px;
+  font-style: italic;
 `;
 
 export interface RailProps {
@@ -144,7 +134,7 @@ export function Rail({ view, onNavigate, totals }: RailProps) {
 
       <Nav aria-label="Điều hướng chính">
         {navItems.map((item) => {
-          const active = item.view === view;
+          const active = isNavActive(item, view);
           return (
             <NavButton
               key={item.view}
@@ -155,21 +145,15 @@ export function Rail({ view, onNavigate, totals }: RailProps) {
             >
               <Icon name={item.icon} />
               <span>{item.label}</span>
-              {item.view === 'decks' && totals.dueCount > 0 ? <Count>{totals.dueCount}</Count> : null}
+              {item.view === 'today' && totals.dueCount > 0 ? (
+                <Count aria-hidden="true">{totals.dueCount}</Count>
+              ) : null}
             </NavButton>
           );
         })}
       </Nav>
 
-      <Foot>
-        <Pill tone="mint" title="Dữ liệu cục bộ trong OPFS">
-          {repositoryLabel}
-        </Pill>
-        <FootRow>
-          <Version>v0.1.0</Version>
-          <Version>local-first</Version>
-        </FootRow>
-      </Foot>
+      <Foot aria-hidden="true">mỗi ngày một chút.</Foot>
     </Aside>
   );
 }
