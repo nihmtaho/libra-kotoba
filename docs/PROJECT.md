@@ -39,7 +39,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
 | `src/features/` | Deck list, create/edit/delete dialogs, parent label, quick-study actions; notes table/form/dialogs, furigana and media; flashcard, typing, cloze and dialogue sessions with summary; data backup, deck JSON/CSV and `.apkg` import; stats view (heatmap, retention, forecast, streak). | No PWA/sync views. |
 | `src/features/data/`, `src/lib/backup.ts`, `src/lib/deck-io.ts`, `src/lib/apkg.ts` | Versioned JSON+gzip backup/restore, 7-day reminder, deck JSON/CSV export-import, Anki `.apkg` import with per-model note types. | No `.apkg` media/revlog, no `collection.anki21b`, no Anki HTML fidelity, no media in shared deck files. |
-| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–3, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, stats queries (heatmap/retention/forecast/streak), backup export/restore. | No settings atom (STATE-6) or sync yet. |
+| `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–4, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, stats queries (heatmap/retention/forecast/streak), backup export/restore. | No settings atom (STATE-6) or sync yet. |
 
 ## Features
 

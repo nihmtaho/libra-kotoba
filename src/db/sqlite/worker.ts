@@ -16,7 +16,7 @@ import type { ApkgReport, AppError, BackupData, CardRecord, CreateDeckInput, Cre
 import { DECK_HAS_NOTES_MESSAGE } from '../types';
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../../lib/backup';
 import { applicableTemplates, autoCloze, collectMediaIds, mergeFields, normalizeTags, noteStatus, planCardSync, removedMediaIds } from '../../lib/notes';
-import { parseDeckConfig, DEFAULT_DECK_CONFIG, scheduleCard, startOfDay } from '../../lib/srs';
+import { parseDeckConfig, DEFAULT_DECK_CONFIG, normalizeLearningSteps, scheduleCard, startOfDay } from '../../lib/srs';
 import type { DeckJson } from '../../lib/deck-io';
 import type { DeckRecord, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -373,7 +373,7 @@ function listNotes(db: Database, deckId: number): Note[] {
   });
 }
 
-const cardColumns = 'c.id, c.note_id, c.template_idx, c.due, c.stability, c.difficulty, c.elapsed_days, c.scheduled_days, c.reps, c.lapses, c.state, c.last_review';
+const cardColumns = 'c.id, c.note_id, c.template_idx, c.due, c.stability, c.difficulty, c.elapsed_days, c.scheduled_days, c.learning_steps, c.reps, c.lapses, c.state, c.last_review';
 
 function toCardRecord(row: Record<string, SqlValue>): CardRecord {
   return {
@@ -385,6 +385,7 @@ function toCardRecord(row: Record<string, SqlValue>): CardRecord {
     difficulty: Number(row.difficulty ?? 0),
     elapsedDays: Number(row.elapsed_days ?? 0),
     scheduledDays: Number(row.scheduled_days ?? 0),
+    learningSteps: Number(row.learning_steps ?? 0),
     reps: Number(row.reps ?? 0),
     lapses: Number(row.lapses ?? 0),
     state: Number(row.state ?? 0),
@@ -531,7 +532,7 @@ function reviewCard(db: Database, input: ReviewCardInput): CardRecord {
     db.exec({
       sql: `UPDATE cards
             SET due = ?, stability = ?, difficulty = ?, elapsed_days = ?,
-                scheduled_days = ?, reps = ?, lapses = ?, state = ?, last_review = ?
+                scheduled_days = ?, learning_steps = ?, reps = ?, lapses = ?, state = ?, last_review = ?
             WHERE id = ?`,
       bind: [
         schedule.due,
@@ -539,6 +540,7 @@ function reviewCard(db: Database, input: ReviewCardInput): CardRecord {
         schedule.difficulty,
         schedule.elapsedDays,
         schedule.scheduledDays,
+        schedule.learningSteps,
         schedule.reps,
         schedule.lapses,
         schedule.state,
@@ -1237,7 +1239,7 @@ function exportBackup(db: Database): BackupData {
 
   const cards = db.selectObjects(
     `SELECT id, note_id, template_idx, due, stability, difficulty,
-            elapsed_days, scheduled_days, reps, lapses, state, last_review
+            elapsed_days, scheduled_days, learning_steps, reps, lapses, state, last_review
      FROM cards ORDER BY id`,
   ).map((row) => ({
     id: Number(row.id),
@@ -1248,6 +1250,7 @@ function exportBackup(db: Database): BackupData {
     difficulty: numberOrNull(row.difficulty),
     elapsed_days: numberOrNull(row.elapsed_days),
     scheduled_days: numberOrNull(row.scheduled_days),
+    learning_steps: numberOrNull(row.learning_steps),
     reps: numberOrNull(row.reps),
     lapses: numberOrNull(row.lapses),
     state: numberOrNull(row.state),
@@ -1333,11 +1336,12 @@ function restoreBackup(db: Database, data: BackupData): void {
       db.exec({
         sql: `INSERT INTO cards
                 (id, note_id, template_idx, due, stability, difficulty,
-                 elapsed_days, scheduled_days, reps, lapses, state, last_review)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 elapsed_days, scheduled_days, learning_steps, reps, lapses, state, last_review)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         bind: [
           row.id, row.note_id, row.template_idx, row.due, row.stability,
           row.difficulty, row.elapsed_days, row.scheduled_days,
+          normalizeLearningSteps(row.learning_steps, row.state, row.reps),
           row.reps, row.lapses, row.state, row.last_review,
         ],
       });

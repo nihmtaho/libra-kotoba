@@ -5,6 +5,7 @@ import {
   DEFAULT_DECK_CONFIG,
   formatInterval,
   isGrade,
+  normalizeLearningSteps,
   parseDeckConfig,
   previewGrades,
   scheduleCard,
@@ -26,6 +27,7 @@ function newCard(overrides: Partial<CardRecord> = {}): CardRecord {
     difficulty: 0,
     elapsedDays: 0,
     scheduledDays: 0,
+    learningSteps: 0,
     reps: 0,
     lapses: 0,
     state: 0,
@@ -129,10 +131,36 @@ test('deck config keeps valid values and clamps out-of-range values', () => {
 test('scheduleCard applies a grade and stores the review time', () => {
   const scheduled = scheduleCard(newCard(), NOW, Rating.Good);
   assert.equal(scheduled.state, State.Learning);
+  assert.equal(scheduled.learningSteps, 1);
   assert.equal(scheduled.reps, 1);
   assert.equal(scheduled.elapsedDays, 0);
   assert.equal(scheduled.lastReview, NOW);
   assert.ok(scheduled.due > NOW);
+});
+
+test('consecutive Good grades graduate a card into review', () => {
+  const first = scheduleCard(newCard(), NOW, Rating.Good);
+  assert.equal(first.state, State.Learning);
+  assert.equal(first.learningSteps, 1);
+
+  // The preview and the next grade must use the stored step, not restart at 0.
+  const preview = previewGrades({ ...newCard(), ...first }, first.due)
+    .find((item) => item.rating === Rating.Good);
+  assert.ok(preview);
+  assert.ok(preview.due - first.due >= 86_400_000);
+
+  const second = scheduleCard({ ...newCard(), ...first }, first.due, Rating.Good);
+  assert.equal(second.state, State.Review);
+  assert.ok(second.scheduledDays >= 1);
+});
+
+test('old backups and learning cards get a usable learning step', () => {
+  assert.equal(normalizeLearningSteps(undefined, State.Learning, 2), 1);
+  assert.equal(normalizeLearningSteps(undefined, State.Relearning, 1), 1);
+  assert.equal(normalizeLearningSteps(undefined, State.Review, 5), 0);
+  assert.equal(normalizeLearningSteps(undefined, State.New, 0), 0);
+  assert.equal(normalizeLearningSteps(2, State.Learning, 2), 2);
+  assert.equal(normalizeLearningSteps(-1, State.Learning, 2), 1);
 });
 
 test('unknown ratings are rejected before any scheduling', () => {

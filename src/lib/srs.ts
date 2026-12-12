@@ -38,7 +38,7 @@ export function toFsrsCard(card: CardRecord): Card {
     difficulty: card.difficulty,
     elapsed_days: card.elapsedDays,
     scheduled_days: card.scheduledDays,
-    learning_steps: 0,
+    learning_steps: card.learningSteps,
     reps: card.reps,
     lapses: card.lapses,
     state: toState(card.state),
@@ -52,6 +52,7 @@ export interface CardSchedule {
   difficulty: number;
   elapsedDays: number;
   scheduledDays: number;
+  learningSteps: number;
   reps: number;
   lapses: number;
   state: number;
@@ -73,6 +74,7 @@ export function scheduleCard(
     difficulty: next.card.difficulty,
     elapsedDays: next.card.elapsed_days,
     scheduledDays: next.card.scheduled_days,
+    learningSteps: next.card.learning_steps,
     reps: next.card.reps,
     lapses: next.card.lapses,
     state: next.card.state,
@@ -136,6 +138,19 @@ export function parseDeckConfig(raw: unknown): DeckConfig {
     reviewsPerDay: clampCount(data.reviewsPerDay, DEFAULT_DECK_CONFIG.reviewsPerDay),
     desiredRetention: clampRetention(data.desiredRetention),
   };
+}
+
+// Old backups and migrations predate the stored step. A card already in
+// learning had been stuck at step 0; put it at step 1 so the next Good graduates.
+export function normalizeLearningSteps(value: unknown, state: unknown, reps: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+    return Math.floor(value);
+  }
+  if ((state === State.Learning || state === State.Relearning)
+    && typeof reps === 'number' && reps > 0) {
+    return 1;
+  }
+  return 0;
 }
 
 export function startOfDay(now: number): number {

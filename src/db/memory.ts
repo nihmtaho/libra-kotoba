@@ -3,7 +3,7 @@ import { aggregateStats, DECK_HAS_NOTES_MESSAGE } from './types';
 import type { BackupData, CardRecord, DeckWithStats, MediaRecord, Note, NoteFields, NoteTemplate, ReviewCardInput, StudyCard, UpdateNoteInput } from './types';
 import { BACKUP_FORMAT, BACKUP_VERSION, CURRENT_SCHEMA_VERSION, base64ToBytes, bytesToBase64, validateBackup } from '../lib/backup';
 import { collectMediaIds, mergeFields, noteStatus, removedMediaIds } from '../lib/notes';
-import { DEFAULT_DECK_CONFIG, parseDeckConfig, scheduleCard, startOfDay } from '../lib/srs';
+import { DEFAULT_DECK_CONFIG, normalizeLearningSteps, parseDeckConfig, scheduleCard, startOfDay } from '../lib/srs';
 import { addDays, currentStreak, dayKey } from '../lib/stats';
 let decks: DeckWithStats[] = [];
 let notes: Note[] = [];
@@ -97,6 +97,7 @@ function appendNote(
     difficulty: 0,
     elapsedDays: 0,
     scheduledDays: 0,
+    learningSteps: 0,
     reps: 0,
     lapses: 0,
     state: 0,
@@ -449,6 +450,7 @@ export const memoryRepository: Repository = {
         difficulty: card.difficulty,
         elapsed_days: card.elapsedDays,
         scheduled_days: card.scheduledDays,
+        learning_steps: card.learningSteps,
         reps: card.reps,
         lapses: card.lapses,
         state: card.state,
@@ -523,6 +525,7 @@ export const memoryRepository: Repository = {
         difficulty: row.difficulty ?? 0,
         elapsedDays: row.elapsed_days ?? 0,
         scheduledDays: row.scheduled_days ?? 0,
+        learningSteps: normalizeLearningSteps(row.learning_steps, row.state, row.reps),
         reps: row.reps ?? 0,
         lapses: row.lapses ?? 0,
         state: row.state ?? 0,

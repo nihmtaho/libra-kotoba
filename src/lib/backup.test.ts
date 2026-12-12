@@ -17,7 +17,7 @@ function sample(): BackupData {
   return {
     format: 'kotoba-backup',
     version: 1,
-    schemaVersion: 3,
+    schemaVersion: 4,
     exportedAt: NOW,
     decks: [{
       id: 1,
@@ -55,6 +55,7 @@ function sample(): BackupData {
       difficulty: 0,
       elapsed_days: 0,
       scheduled_days: 0,
+      learning_steps: 0,
       reps: 0,
       lapses: 0,
       state: 0,
@@ -84,7 +85,7 @@ function payload(overrides: Record<string, unknown> = {}): unknown {
 test('a well-formed backup payload is accepted', () => {
   assert.equal(BACKUP_FORMAT, 'kotoba-backup');
   assert.equal(BACKUP_VERSION, 1);
-  assert.equal(CURRENT_SCHEMA_VERSION, 3);
+  assert.equal(CURRENT_SCHEMA_VERSION, 4);
   assert.deepEqual(validateBackup(payload()), sample());
 });
 
@@ -95,6 +96,11 @@ test('a wrong format or version is rejected', () => {
 
 test('a mismatched schema version is rejected', () => {
   assert.equal(validateBackup(payload({ schemaVersion: 2 })), null);
+});
+
+test('a schema 3 backup is still accepted for restore', () => {
+  const old = payload({ schemaVersion: 3 });
+  assert.notEqual(validateBackup(old), null);
 });
 
 test('a missing array is rejected', () => {
