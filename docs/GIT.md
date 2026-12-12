@@ -1,6 +1,6 @@
 ---
 title: Git workflow
-updated: 2026-11-25
+updated: 2026-12-12
 ---
 # Git workflow
 
@@ -43,6 +43,7 @@ Rules:
 ## Checks
 
 - Every commit runs `.githooks/pre-commit` → `npm run verify`: `oxlint`, `tsc --noEmit` and `node --test src/lib/*.test.ts`. A red check blocks the commit.
+- Every PR runs the same `npm run verify`, `npm run build` and `npm run test:e2e` on GitHub Actions. `develop` requires the `verify` check and does not accept direct pushes.
 - Every push runs `.githooks/pre-push` → `npm run test:e2e`. E2E stays out of pre-commit because it starts Vite and a browser; run it at task checkpoints and before merge.
 - `git commit --no-verify` and `git push --no-verify` bypass once. Do not use them to land red code.
 - TypeScript is 7.x, so `typescript-eslint` (peer `<6.1`) is not usable yet; lint uses `oxlint` with React hooks rules.

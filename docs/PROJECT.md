@@ -13,6 +13,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Build: `npm run build` (TypeScript + Vite)
 - Lint: `npm run lint` (oxlint). Verify: `npm run verify` (lint + typecheck + unit); the pre-commit hook runs it.
 - Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue, backup, deck IO, Anki mapping) and `npm run test:e2e` (Playwright: 34 flows across deck/notes/study/data/apkg); the pre-push hook runs e2e.
+- CI: every PR runs `npm run verify`, `npm run build` and `npm run test:e2e` on GitHub Actions; `develop` requires the `verify` check and blocks direct pushes.
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md docs/specs/notes-management.md docs/tasks/notes-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
 - "Right" on 2026-11-25: `npm run build`, `npm run test:e2e` (5 tests: create/reload, nested decks, edit/delete, persistence warning, storage error) and `bash scripts/check-deck-stats.sh` pass; a production `npm run preview` create → reload keeps the deck. Headless Chrome at 1440×900 and 390×844: deck list, nested parent label, dialogs and banners fit; `scrollWidth` 390; keyboard skip link and dialog flow work. The storage-error test intentionally aborts the worker and logs the expected console error; normal flows are clean. SQLite runs on OPFS; there is no silent memory fallback.
@@ -60,7 +61,7 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 | Backup/restore + reminder (DATA-3/4/7) | done | JSON+gzip backup slice done (T1–T3) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
 | Import/export deck JSON/CSV (DATA-5/6) | done | JSON/CSV slice done (T1–T3) | [spec](specs/data-deck-io.md) · [tasks](tasks/data-deck-io.md) · [PRD](prd/PRD.md) §2.5 |
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
-| CI on PR + protected `develop` | in progress | spec + plan done (2026-12-12); T1–T3 not started | [spec](specs/ci.md) · [tasks](tasks/ci.md) |
+| CI on PR + protected `develop` | done | T1–T3 complete; `verify` is required and direct pushes are blocked | [spec](specs/ci.md) · [tasks](tasks/ci.md) |
 | PWA install and offline shell (PWA-1–4) | in progress | spec + plan done (2026-12-12); T1–T3 not started | [spec](specs/pwa.md) · [tasks](tasks/pwa.md) |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | done | STATS-1–4 complete (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
@@ -95,6 +96,5 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 
 ## Next
 
-1. CI on PR + protected `develop`: [spec](specs/ci.md) · [tasks](tasks/ci.md).
-2. PWA install and offline shell: [spec](specs/pwa.md) · [tasks](tasks/pwa.md).
-3. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
+1. PWA install and offline shell: [spec](specs/pwa.md) · [tasks](tasks/pwa.md).
+2. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
