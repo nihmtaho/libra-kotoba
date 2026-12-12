@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import type { Note, NoteFields, NoteStatus, NoteType } from '../../db/types';
@@ -18,14 +18,51 @@ import { noteMatchesFilter } from '../../lib/notes';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorText, Input, Select } from '../../ui/Field';
-import { PageHeader } from '../../ui/PageHeader';
+import { Icon } from '../../ui/icons';
+import { Menu } from '../../ui/Menu';
 import { RubyText } from '../../ui/Ruby';
+import { LibraryHeader } from '../library/LibraryHeader';
 import { NoteDialog } from './NoteDialog';
 import { DeleteNoteDialog } from './DeleteNoteDialog';
 
+const STATUS: Record<NoteStatus, { label: string; tone: 'blue' | 'amber' | 'mint' | 'shu' }> = {
+  new: { label: 'Mới', tone: 'blue' },
+  learning: { label: 'Đang học', tone: 'amber' },
+  review: { label: 'Ôn tập', tone: 'mint' },
+  relearning: { label: 'Học lại', tone: 'shu' },
+};
+
+const Page = styled.div`
+  max-width: 1100px;
+`;
+
+const DeckPick = styled.label`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: ${({ theme }) => theme.color.muted};
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
+
+  @media (max-width: 720px) {
+    width: 100%;
+  }
+`;
+
 const DeckPicker = styled(Select)`
   width: auto;
-  min-width: 180px;
+  min-width: 170px;
+  max-width: 220px;
+  min-height: 38px;
+  padding: 6px 9px;
+  border-color: ${({ theme }) => theme.color.line2};
+  background: transparent;
+  font-size: 12px;
+
+  @media (max-width: 720px) {
+    flex: 1;
+    max-width: none;
+  }
 `;
 
 const Toolbar = styled.div`
@@ -33,98 +70,206 @@ const Toolbar = styled.div`
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
+  margin: 22px 0 18px;
 `;
 
 const SearchWrap = styled.div`
-  flex: 1 1 220px;
-  max-width: 320px;
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 340px;
+`;
+
+const SearchIcon = styled.span`
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  display: flex;
+  color: ${({ theme }) => theme.color.muted};
+  pointer-events: none;
+  transform: translateY(-50%);
+`;
+
+const SearchInput = styled(Input)`
+  padding-left: 36px;
 `;
 
 const StatusSelect = styled(Select)`
   width: auto;
   min-width: 160px;
+  border-color: ${({ theme }) => theme.color.line};
+  background: transparent;
 `;
 
 const TagRow = styled.div`
   display: flex;
   flex: 1 0 100%;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 `;
 
 const TagButton = styled.button<{ $active: boolean }>`
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid ${({ theme, $active }) => (
-    $active ? theme.color.clayLine : theme.color.line2
-  )};
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 1px solid ${({ $active, theme }) => ($active ? theme.color.clayLine : 'transparent')};
   border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme, $active }) => (
-    $active ? theme.color.clayBg : 'transparent'
-  )};
-  color: ${({ theme, $active }) => (
-    $active ? theme.color.clayHi : theme.color.muted
-  )};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
-  cursor: pointer;
+  background: ${({ $active, theme }) => ($active ? theme.color.clayBg : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? theme.color.clayHi : theme.color.muted)};
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.ink};
+  }
 `;
 
-const Table = styled.table`
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid ${({ theme }) => theme.color.line};
-  border-radius: ${({ theme }) => theme.radius.card};
-  background: ${({ theme }) => theme.color.panel};
-  overflow: hidden;
+const ErrorLine = styled.div`
+  margin-bottom: 14px;
 `;
 
-const Th = styled.th`
-  padding: 11px 14px;
+const NoteList = styled.div`
+  border-top: 1px solid ${({ theme }) => theme.color.line2};
+`;
+
+const columns = `
+  grid-template-columns:
+    minmax(0, 1.05fr)
+    minmax(0, 1.15fr)
+    minmax(150px, .7fr)
+    34px;
+`;
+
+const ListHead = styled.div`
+  display: grid;
+  ${columns}
+  gap: 18px;
+  padding: 8px 10px;
   border-bottom: 1px solid ${({ theme }) => theme.color.line};
   color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: .12em;
-  text-align: left;
-  text-transform: uppercase;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
+
+  @media (max-width: 820px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
 `;
 
-const Td = styled.td`
-  padding: 12px 14px;
+const Row = styled.div`
+  display: grid;
+  ${columns}
+  grid-template-areas: 'expression meaning meta actions';
+  align-items: start;
+  gap: 18px;
+  padding: 16px 10px;
   border-bottom: 1px solid ${({ theme }) => theme.color.line};
-  color: ${({ theme }) => theme.color.ink2};
-  font-size: 13px;
-  vertical-align: top;
+  transition: background ${({ theme }) => theme.duration.micro} ${({ theme }) => theme.ease};
 
-  &:first-child {
-    color: ${({ theme }) => theme.color.ink};
-    font-family: ${({ theme }) => theme.font.jp};
-    font-size: 16px;
+  &:hover {
+    background: ${({ theme }) => theme.color.panel2};
   }
 
-  tr:last-child & {
-    border-bottom: 0;
+  @media (max-width: 820px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'expression actions'
+      'meaning meaning'
+      'meta meta';
+    gap: 8px 12px;
+    padding: 16px 0;
+  }
+`;
+
+const Expression = styled.div`
+  grid-area: expression;
+  color: ${({ theme }) => theme.color.ink};
+  font-family: ${({ theme }) => theme.font.jp};
+  font-size: 19px;
+  line-height: 1.7;
+
+  ruby {
+    ruby-position: over;
+  }
+
+  rt {
+    color: ${({ theme }) => theme.color.muted};
+    font-family: ${({ theme }) => theme.font.sans};
+    font-size: .46em;
+    letter-spacing: .02em;
+  }
+`;
+
+const Meaning = styled.div`
+  grid-area: meaning;
+  padding-top: 3px;
+  color: ${({ theme }) => theme.color.ink2};
+  font-size: 13px;
+  line-height: 1.55;
+`;
+
+const Meta = styled.div`
+  grid-area: meta;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+
+  @media (max-width: 820px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+`;
+
+const Status = styled.span<{ $tone: 'blue' | 'amber' | 'mint' | 'shu' }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: ${({ theme }) => theme.color.muted};
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 10px;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: ${({ $tone, theme }) => (
+      $tone === 'blue'
+        ? theme.color.blue
+        : $tone === 'amber'
+          ? theme.color.amber
+          : $tone === 'mint'
+            ? theme.color.mint
+            : theme.color.shu
+    )};
   }
 `;
 
 const Tags = styled.span`
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const Tag = styled.span`
   color: ${({ theme }) => theme.color.clayHi};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
 `;
+
 const RowActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  grid-area: actions;
+  justify-self: end;
 `;
 
 function text(fields: NoteFields, key: string | undefined): string {
@@ -144,7 +289,30 @@ function downloadText(name: string, content: string, type: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function NoteRow({
+function rubyReading(expression: string, reading: string): ReactNode {
+  const runs = [...expression.matchAll(/[\u3400-\u9faf々]+/g)];
+  if (runs.length !== 1) return <ruby>{expression}<rt>{reading}</rt></ruby>;
+
+  const [run] = runs;
+  const index = run.index ?? 0;
+  const prefix = expression.slice(0, index);
+  const suffix = expression.slice(index + run[0].length);
+  if (!reading.startsWith(prefix) || !reading.endsWith(suffix)) {
+    return <ruby>{expression}<rt>{reading}</rt></ruby>;
+  }
+
+  const middle = reading.slice(prefix.length, reading.length - suffix.length);
+  if (!middle) return expression;
+  return (
+    <>
+      {prefix}
+      <ruby>{run[0]}<rt>{middle}</rt></ruby>
+      {suffix}
+    </>
+  );
+}
+
+function NoteItem({
   note,
   noteType,
   onEdit,
@@ -162,39 +330,38 @@ function NoteRow({
   const expression = text(note.fields, primary?.key);
   const readingText = text(note.fields, reading?.key);
   const furigana = text(note.fields, 'furigana');
-  const rubyValue = furigana
-    || (noteType.language === 'ja' && readingText ? `${expression}[${readingText}]` : expression);
+  const status = STATUS[note.status];
+  const hasKanji = /[\u3400-\u9faf々]/.test(expression);
+
+  const display = furigana
+    ? <RubyText value={furigana} />
+    : noteType.language === 'ja' && readingText && hasKanji
+      ? rubyReading(expression, readingText)
+      : expression;
 
   return (
-    <tr>
-      <Td><RubyText value={rubyValue} /></Td>
-      <Td>{text(note.fields, meaning?.key)}</Td>
-      <Td>
-        <Tags>
-          {note.tags.map((tag) => <Tag key={tag}>#{tag}</Tag>)}
-        </Tags>
-      </Td>
-      <Td>
-        <RowActions>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Sửa ${expression}`}
-            onClick={() => onEdit(note)}
-          >
-            Sửa
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Xoá ${expression}`}
-            onClick={() => onDelete(note, expression)}
-          >
-            Xoá
-          </Button>
-        </RowActions>
-      </Td>
-    </tr>
+    <Row role="row">
+      <Expression role="cell">{display}</Expression>
+      <Meaning role="cell">{text(note.fields, meaning?.key)}</Meaning>
+      <Meta role="cell">
+        <Status $tone={status.tone}>{status.label}</Status>
+        {note.tags.length > 0 ? (
+          <Tags>
+            {note.tags.map((tag) => <Tag key={tag}>#{tag}</Tag>)}
+          </Tags>
+        ) : null}
+      </Meta>
+      <RowActions role="cell">
+        <Menu
+          icon="more"
+          ariaLabel={`Tuỳ chọn ${expression}`}
+          items={[
+            { label: 'Sửa ghi chú', onSelect: () => onEdit(note) },
+            { label: 'Xoá ghi chú', onSelect: () => onDelete(note, expression), tone: 'danger' },
+          ]}
+        />
+      </RowActions>
+    </Row>
   );
 }
 
@@ -247,6 +414,14 @@ export function NotesView() {
     () => [...new Set(notes.flatMap((note) => note.tags))].sort(),
     [notes],
   );
+
+  const filtering = query !== '' || tagFilter !== null || statusFilter !== 'all';
+
+  function clearFilters() {
+    setQuery('');
+    setTagFilter(null);
+    setStatusFilter('all');
+  }
 
   function exportJson() {
     if (!deck) return;
@@ -317,50 +492,58 @@ export function NotesView() {
 
   if (!deck) {
     return (
-      <>
-        <PageHeader eyebrow="thư viện" title="Ghi chú" />
+      <Page>
+        <LibraryHeader
+          current="notes"
+          onNavigate={setView}
+          meta="Chưa có bộ thẻ"
+          counts={{ decks: 0, notes: 0 }}
+        />
         <EmptyState
           title="Chưa có bộ thẻ."
           description="Tạo bộ thẻ trước khi thêm ghi chú."
           action={<Button onClick={() => setView('decks')}>Bộ thẻ</Button>}
         />
-      </>
+      </Page>
     );
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="thư viện"
-        title="Ghi chú"
+    <Page>
+      <LibraryHeader
+        current="notes"
+        onNavigate={setView}
         meta={`${deck.name} · ${notes.length} ghi chú`}
+        counts={{ decks: decks.length, notes: notes.length }}
         actions={
           <>
-            <DeckPicker
-              aria-label="Chọn bộ thẻ"
-              value={deck.id}
-              onChange={(event) => setCurrentDeck(Number(event.target.value))}
-            >
-              {decks.map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
-            </DeckPicker>
+            <DeckPick>
+              Chọn bộ thẻ
+              <DeckPicker
+                aria-label="Chọn bộ thẻ"
+                value={deck.id}
+                onChange={(event) => setCurrentDeck(Number(event.target.value))}
+              >
+                {decks.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </DeckPicker>
+            </DeckPick>
             <Button onClick={() => setDialogOpen(true)} disabled={!noteType}>
               Thêm ghi chú
             </Button>
-            <Button variant="secondary" onClick={exportJson}>
-              Xuất JSON
-            </Button>
-            <Button variant="secondary" onClick={exportCsv} disabled={!noteType}>
-              Xuất CSV
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => csvInputRef.current?.click()}
-              disabled={!noteType}
-            >
-              Nhập CSV
-            </Button>
+            <Menu
+              label="Nhập / xuất"
+              items={[
+                {
+                  label: 'Nhập CSV',
+                  onSelect: () => csvInputRef.current?.click(),
+                  disabled: !noteType,
+                },
+                { label: 'Xuất CSV', onSelect: exportCsv, disabled: !noteType },
+                { label: 'Xuất JSON', onSelect: exportJson },
+              ]}
+            />
           </>
         }
       />
@@ -373,12 +556,13 @@ export function NotesView() {
         hidden
         onChange={importCsv}
       />
-      {ioError ? <ErrorText role="alert">{ioError}</ErrorText> : null}
+      {ioError ? <ErrorLine><ErrorText role="alert">{ioError}</ErrorText></ErrorLine> : null}
 
       {noteType ? (
         <Toolbar>
           <SearchWrap>
-            <Input
+            <SearchIcon aria-hidden="true"><Icon name="search" size={16} /></SearchIcon>
+            <SearchInput
               ref={searchRef}
               aria-label="Tìm ghi chú"
               placeholder="Tìm ghi chú…"
@@ -397,6 +581,11 @@ export function NotesView() {
             <option value="review">Ôn tập</option>
             <option value="relearning">Học lại</option>
           </StatusSelect>
+          {filtering ? (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              Xoá lọc
+            </Button>
+          ) : null}
           {tags.length > 0 ? (
             <TagRow>
               {tags.map((tag) => (
@@ -418,35 +607,38 @@ export function NotesView() {
 
       {visibleNotes.length === 0 ? (
         notes.length === 0 ? (
-          <EmptyState title="Chưa có ghi chú." description="Thêm một thẻ mới." />
+          <EmptyState
+            title="Chưa có ghi chú."
+            description="Thêm ghi chú đầu tiên cho bộ thẻ này."
+          />
         ) : (
-          <EmptyState title="Không có ghi chú nào khớp." />
+          <EmptyState
+            title="Không có ghi chú nào khớp."
+            description="Thử từ khoá khác hoặc xoá bộ lọc."
+            action={<Button variant="secondary" onClick={clearFilters}>Xoá bộ lọc</Button>}
+          />
         )
       ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>Biểu thức</Th>
-              <Th>Nghĩa</Th>
-              <Th>Tag</Th>
-              <Th>Thao tác</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleNotes.map((note) => {
-              const rowType = noteTypeById.get(note.noteTypeId) ?? noteType;
-              return rowType ? (
-                <NoteRow
-                  key={note.id}
-                  note={note}
-                  noteType={rowType}
-                  onEdit={setEditingNote}
-                  onDelete={(target, expression) => setDeletingNote({ note: target, expression })}
-                />
-              ) : null;
-            })}
-          </tbody>
-        </Table>
+        <NoteList role="table" aria-label="Danh sách ghi chú">
+          <ListHead role="row">
+            <span role="columnheader">Biểu thức</span>
+            <span role="columnheader">Nghĩa</span>
+            <span role="columnheader">Trạng thái</span>
+            <span role="columnheader" aria-label="Thao tác" />
+          </ListHead>
+          {visibleNotes.map((note) => {
+            const rowType = noteTypeById.get(note.noteTypeId) ?? noteType;
+            return rowType ? (
+              <NoteItem
+                key={note.id}
+                note={note}
+                noteType={rowType}
+                onEdit={setEditingNote}
+                onDelete={(target, expression) => setDeletingNote({ note: target, expression })}
+              />
+            ) : null;
+          })}
+        </NoteList>
       )}
 
       {dialogOpen && noteType ? (
@@ -471,6 +663,6 @@ export function NotesView() {
           onClose={() => setDeletingNote(null)}
         />
       ) : null}
-    </>
+    </Page>
   );
 }

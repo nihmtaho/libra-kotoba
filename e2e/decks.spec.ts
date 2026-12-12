@@ -2,12 +2,20 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 function deckCard(page: Page, name: string) {
-  return page.getByRole('article').filter({
+  return page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 }
 
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
 async function createQuickDeck(page: Page, name: string, language: 'ja' | 'en' = 'ja') {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -47,14 +55,16 @@ async function addNote(
 }
 
 async function goDecks(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Bộ thẻ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await goLibrary(page);
+}
+
+async function openDeckMenu(page: Page, deck: string) {
+  await deckCard(page, deck).getByRole('button', { name: `Tuỳ chọn ${deck}` }).click();
 }
 
 test('create and reload', async ({ page }) => {
   await page.goto('/');
+  await goLibrary(page);
 
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
 
@@ -68,11 +78,12 @@ test('create and reload', async ({ page }) => {
   await expect(dialog.getByLabel('Mô tả')).toHaveValue('Từ vựng và mẫu câu cho kỳ thi N2.');
   await dialog.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
 
-  await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
+  await expect(deckCard(page, 'Ôn thi JLPT N2')).toBeVisible();
 
   await page.reload();
+  await goLibrary(page);
 
-  await expect(page.getByRole('article').filter({ hasText: 'Ôn thi JLPT N2' })).toBeVisible();
+  await expect(deckCard(page, 'Ôn thi JLPT N2')).toBeVisible();
 });
 
 test('nested decks', async ({ page }) => {
@@ -84,11 +95,12 @@ test('nested decks', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const parent = `Bộ thẻ cha ${stamp}`;
   const child = `Bộ thẻ con ${stamp}`;
-  const card = (name: string) => page.getByRole('article').filter({
+  const card = (name: string) => page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 
   async function createDeck(name: string, parentName?: string) {
+    await goLibrary(page);
     await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('');
@@ -102,13 +114,15 @@ test('nested decks', async ({ page }) => {
   }
 
   await page.goto('/');
+  await goLibrary(page);
   await createDeck(parent);
   await createDeck(child, parent);
 
-  await expect(card(child)).toContainText(`trong ${parent}`);
+  await expect(card(child)).toContainText(`thuộc ${parent}`);
 
   await page.reload();
-  await expect(card(child)).toContainText(`trong ${parent}`);
+  await goLibrary(page);
+  await expect(card(child)).toContainText(`thuộc ${parent}`);
   await expect(card(parent)).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
@@ -128,11 +142,12 @@ test('edit and delete', async ({ page }) => {
     guardChild: `Con guard ${stamp}`,
   };
 
-  const card = (name: string) => page.getByRole('article').filter({
+  const card = (name: string) => page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
 
   async function createDeck(name: string, description: string, parent?: string) {
+    await goLibrary(page);
     await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Tên bộ thẻ')).toHaveValue('');
@@ -148,11 +163,22 @@ test('edit and delete', async ({ page }) => {
     await expect(card(name)).toBeVisible();
   }
 
+  async function editDeck(name: string) {
+    await openDeckMenu(page, name);
+    await page.getByRole('menuitem', { name: 'Sửa bộ thẻ' }).click();
+  }
+
+  async function deleteDeck(name: string) {
+    await openDeckMenu(page, name);
+    await page.getByRole('menuitem', { name: 'Xoá bộ thẻ' }).click();
+  }
+
   await page.goto('/');
+  await goLibrary(page);
 
   // Create → edit name/description → reload.
   await createDeck(names.editOld, 'Mô tả cũ');
-  await card(names.editOld).getByRole('button', { name: 'Sửa', exact: true }).click();
+  await editDeck(names.editOld);
 
   const editDialog = page.getByRole('dialog');
   await expect(editDialog.getByRole('heading', { name: 'Sửa bộ thẻ' })).toBeVisible();
@@ -168,11 +194,12 @@ test('edit and delete', async ({ page }) => {
   await expect(card(names.editOld)).toHaveCount(0);
 
   await page.reload();
+  await goLibrary(page);
   await expect(card(names.editNew)).toContainText('Mô tả mới');
 
   // Delete a deck with no children.
   await createDeck(names.plain, 'Bộ thẻ không có con');
-  await card(names.plain).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+  await deleteDeck(names.plain);
 
   const deleteDialog = page.getByRole('dialog');
   await expect(deleteDialog.getByRole('heading', { name: 'Xoá bộ thẻ?' })).toBeVisible();
@@ -187,7 +214,8 @@ test('edit and delete', async ({ page }) => {
   await createDeck(names.promoteParent, 'Cha promote');
   await createDeck(names.promoteChild, 'Con promote', names.promoteParent);
 
-  await card(names.promoteParent).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+  await card(names.promoteParent).getByRole('button', { name: `Tuỳ chọn ${names.promoteParent}` }).click();
+  await page.getByRole('menuitem', { name: 'Xoá bộ thẻ' }).click();
   await expect(deleteDialog.getByRole('button', { name: 'Chuyển deck con lên cấp trên' })).toBeVisible();
   await expect(deleteDialog.getByRole('button', { name: 'Xoá luôn deck con' })).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Chuyển deck con lên cấp trên' }).click();
@@ -197,6 +225,7 @@ test('edit and delete', async ({ page }) => {
   await expect(card(names.promoteChild)).toBeVisible();
 
   await page.reload();
+  await goLibrary(page);
   await expect(card(names.promoteChild)).toBeVisible();
   await expect(card(names.promoteParent)).toHaveCount(0);
 
@@ -204,7 +233,7 @@ test('edit and delete', async ({ page }) => {
   await createDeck(names.cascadeParent, 'Cha cascade');
   await createDeck(names.cascadeChild, 'Con cascade', names.cascadeParent);
 
-  await card(names.cascadeParent).getByRole('button', { name: 'Xoá bộ thẻ' }).click();
+  await deleteDeck(names.cascadeParent);
   await deleteDialog.getByRole('button', { name: 'Xoá luôn deck con' }).click();
 
   await expect(deleteDialog).toBeHidden();
@@ -212,6 +241,7 @@ test('edit and delete', async ({ page }) => {
   await expect(card(names.cascadeChild)).toHaveCount(0);
 
   await page.reload();
+  await goLibrary(page);
   await expect(card(names.cascadeParent)).toHaveCount(0);
   await expect(card(names.cascadeChild)).toHaveCount(0);
 
@@ -219,7 +249,7 @@ test('edit and delete', async ({ page }) => {
   await createDeck(names.guardParent, 'Cha guard');
   await createDeck(names.guardChild, 'Con guard', names.guardParent);
 
-  await card(names.guardParent).getByRole('button', { name: 'Sửa', exact: true }).click();
+  await editDeck(names.guardParent);
   const guardDialog = page.getByRole('dialog');
   const parentSelect = guardDialog.getByRole('combobox', { name: 'Bộ thẻ cha' });
 
@@ -285,20 +315,16 @@ test('deck: quick study updates stats', async ({ page }) => {
   await page.getByRole('button', { name: /^Được / }).click();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const quick = deckCard(page, deck).getByRole('group', { name: `Học nhanh: ${deck}` });
+  const quick = deckCard(page, deck)
+    .getByRole('button', { name: `Học nhanh Flashcard: ${deck}` });
   await expect(quick).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  const rightEdges = await quick.getByRole('button').evaluateAll((buttons) => (
-    buttons.map((button) => button.getBoundingClientRect().right)
-  ));
-  expect(rightEdges).toHaveLength(3);
-  for (const right of rightEdges) {
-    expect(right).toBeLessThanOrEqual(390);
-  }
+  const rightEdge = await quick.evaluate((button) => button.getBoundingClientRect().right);
+  expect(rightEdge).toBeLessThanOrEqual(390);
 });
 
 test('persistence warning', async ({ page }) => {
@@ -307,10 +333,16 @@ test('persistence warning', async ({ page }) => {
   });
 
   await page.goto('/');
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Cài đặt', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible();
 
   const warning = page.getByRole('status');
-  await expect(warning).toContainText('không giữ dữ liệu lâu dài');
+  await expect(warning).toContainText('Trình duyệt có thể dọn dữ liệu');
+  await expect(warning).toContainText('Hãy sao lưu định kỳ');
 
+  await goLibrary(page);
   const create = page.getByRole('button', { name: 'Tạo bộ thẻ' }).first();
   await expect(create).toBeEnabled();
   await create.click();

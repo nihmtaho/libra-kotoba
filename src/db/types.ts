@@ -159,6 +159,7 @@ export interface CardRecord {
   difficulty: number;
   elapsedDays: number;
   scheduledDays: number;
+  learningSteps: number;
   reps: number;
   lapses: number;
   state: number;
@@ -250,6 +251,7 @@ export interface BackupCard {
   difficulty: number | null;
   elapsed_days: number | null;
   scheduled_days: number | null;
+  learning_steps?: number | null;
   reps: number | null;
   lapses: number | null;
   state: number | null;

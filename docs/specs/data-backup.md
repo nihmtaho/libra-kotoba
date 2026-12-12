@@ -1,6 +1,6 @@
 ---
 title: Sao lưu và khôi phục dữ liệu
-updated: 2026-12-05
+updated: 2026-12-12
 ---
 # Sao lưu và khôi phục dữ liệu
 
@@ -26,7 +26,7 @@ Toàn bộ deck, note, card và lịch sử ôn chỉ nằm trong OPFS của m�
 
 ## Decisions
 - Định dạng backup là **JSON + gzip** (không xuất file SQLite thô) vì OPFS không cho lấy file `.db` ổn định và JSON dễ kiểm tra/phiên bản.
-- `schemaVersion` của backup phải bằng version hiện tại (3); lệch thì từ chối kèm thông báo, không tự migrate file lạ trong slice này.
+- `schemaVersion` hiện tại là 4; bản 3 vẫn được chấp nhận vì chỉ thiếu `learning_steps` (restore điền mặc định an toàn), các bản khác bị từ chối.
 - Restore là **ghi đè toàn bộ**, không merge; luôn xác nhận trước và tải lại trang sau khi xong.
 - `meta.last_backup_at` được ghi sau mỗi lần sao lưu/khôi phục thành công; nhắc khi quá 7 ngày hoặc chưa từng sao lưu và đã có deck.
 - Media nhúng base64 trong JSON; giới hạn hiện tại (8 MB/file) vẫn áp dụng khi tạo media, backup không nén thêm ảnh/audio.
@@ -42,7 +42,7 @@ Toàn bộ deck, note, card và lịch sử ôn chỉ nằm trong OPFS của m�
 - DATA-3: xuất được file `.json.gz` chứa toàn bộ dữ liệu và media; mở lại thấy `format`, `version`, `schemaVersion`, `exportedAt`.
 - DATA-4: chọn file, xác nhận, ghi đè; huỷ thì không đổi dữ liệu; file lỗi hiện lỗi inline.
 - DATA-7: sau backup ghi `last_backup_at`; quá 7 ngày hiện nhắc, bấm nhắc mở khu vực sao lưu.
-- DATA-8: backup ghi `schemaVersion`; restore từ chối version khác.
+- DATA-8: backup ghi `schemaVersion`; restore từ chối bản không hỗ trợ (hiện nhận 3–4).
 - Không mất dữ liệu khi restore lỗi giữa chừng (transaction rollback).
 - 390px: hai nút và dialog không tràn.
 

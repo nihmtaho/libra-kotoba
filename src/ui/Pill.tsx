@@ -6,7 +6,7 @@ type Tone = 'mint' | 'clay' | 'blue' | 'amber' | 'shu' | 'muted';
 const tones = {
   mint: css`
     background: ${({ theme }) => theme.color.mintBg};
-    border-color: rgba(169, 209, 138, .28);
+    border-color: ${({ theme }) => theme.color.mintLine};
     color: ${({ theme }) => theme.color.mint};
   `,
   clay: css`
@@ -16,17 +16,17 @@ const tones = {
   `,
   blue: css`
     background: ${({ theme }) => theme.color.blueBg};
-    border-color: rgba(158, 193, 217, .26);
+    border-color: ${({ theme }) => theme.color.blueLine};
     color: ${({ theme }) => theme.color.blue};
   `,
   amber: css`
     background: ${({ theme }) => theme.color.amberBg};
-    border-color: rgba(230, 179, 106, .28);
+    border-color: ${({ theme }) => theme.color.amberLine};
     color: ${({ theme }) => theme.color.amber};
   `,
   shu: css`
     background: ${({ theme }) => theme.color.shuBg};
-    border-color: rgba(239, 122, 107, .3);
+    border-color: ${({ theme }) => theme.color.shuLine};
     color: ${({ theme }) => theme.color.shu};
   `,
   muted: css`
@@ -41,14 +41,13 @@ const Root = styled.span<{ $tone: Tone }>`
   align-items: center;
   gap: 7px;
   min-height: 24px;
-  padding: 0 9px;
+  padding: 0 10px;
   border: 1px solid;
   border-radius: ${({ theme }) => theme.radius.pill};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 10px;
   line-height: 1;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   white-space: nowrap;
 
   &::before {

@@ -10,7 +10,7 @@ const control = css`
   color: ${({ theme }) => theme.color.ink};
   font-family: ${({ theme }) => theme.font.sans};
   font-size: 13px;
-  color-scheme: dark;
+  color-scheme: ${({ theme }) => theme.scheme};
 
   &::placeholder {
     color: ${({ theme }) => theme.color.faint};
@@ -33,10 +33,9 @@ export const Field = styled.div`
 
 export const Label = styled.label`
   color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 9px;
-  letter-spacing: .16em;
-  text-transform: uppercase;
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
+  letter-spacing: .01em;
 `;
 
 export const Input = styled.input`

@@ -2,7 +2,8 @@ import type { BackupData } from '../db/types.ts';
 
 export const BACKUP_FORMAT = 'kotoba-backup';
 export const BACKUP_VERSION = 1;
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
+const MIN_SCHEMA_VERSION = 3;
 
 const DAY = 86_400_000;
 
@@ -28,7 +29,11 @@ export function validateBackup(
   if (!isObject(value)) return null;
   if (value.format !== BACKUP_FORMAT) return null;
   if (value.version !== BACKUP_VERSION) return null;
-  if (value.schemaVersion !== currentSchema) return null;
+  // Schema 3 predates learning_steps; restore fills it with a safe default.
+  if (!isNumber(value.schemaVersion)
+    || !Number.isInteger(value.schemaVersion)
+    || value.schemaVersion < MIN_SCHEMA_VERSION
+    || value.schemaVersion > currentSchema) return null;
   if (!isNumber(value.exportedAt)) return null;
   if (!validRows(value.decks)) return null;
   if (!validRows(value.noteTypes)) return null;

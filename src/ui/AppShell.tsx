@@ -5,7 +5,6 @@ import type { View } from '../state/ui';
 import { Dock } from './Dock';
 import { MobileBar } from './MobileBar';
 import { Rail } from './Rail';
-import { StatusBar } from './StatusBar';
 
 const SkipLink = styled.a`
   position: absolute;
@@ -15,9 +14,9 @@ const SkipLink = styled.a`
   padding: 8px 12px;
   border-radius: ${({ theme }) => theme.radius.button};
   background: ${({ theme }) => theme.color.clay};
-  color: #180d08;
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
+  color: ${({ theme }) => theme.color.onAccent};
+  font-family: ${({ theme }) => theme.font.sans};
+  font-size: 11px;
 
   &:focus {
     top: 12px;
@@ -45,14 +44,14 @@ const Main = styled.main`
   max-width: ${({ theme }) => theme.layout.mainMax};
   min-width: 0;
   margin: 0 auto;
-  padding: 30px 44px 56px;
+  padding: 36px 48px 64px;
 
   @media (max-width: 1240px) {
-    padding: 30px 32px 56px;
+    padding: 32px 34px 56px;
   }
 
   @media (max-width: 900px) {
-    padding: 16px 16px 96px;
+    padding: 18px 16px 96px;
   }
 `;
 
@@ -71,7 +70,6 @@ export function AppShell({ view, onNavigate, totals, children }: AppShellProps) 
       <MobileBar />
       <Main id="main" tabIndex={-1}>
         {children}
-        <StatusBar totals={totals} />
       </Main>
       <Dock view={view} onNavigate={onNavigate} />
     </Shell>

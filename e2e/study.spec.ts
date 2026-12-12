@@ -2,9 +2,27 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 function deckCard(page: Page, name: string) {
-  return page.getByRole('article').filter({
+  return page.getByRole('listitem').filter({
     has: page.getByRole('button', { name: `Mở ghi chú: ${name}` }),
   });
+}
+
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
+async function goMode(page: Page, label: 'Flashcard' | 'Gõ từ' | 'Cloze' | 'Hội thoại') {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Hôm nay', exact: true })
+    .click();
+  await page.getByRole('group', { name: 'Chọn chế độ học' })
+    .getByRole('button', { name: label, exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Ôn ngay' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
 }
 
 async function createDeck(
@@ -14,6 +32,7 @@ async function createDeck(
   newPerDay?: number,
   parent?: string,
 ) {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -63,38 +82,28 @@ async function addNote(
 }
 
 async function goFlash(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Flashcard', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Flashcard/ })).toBeVisible();
+  await goMode(page, 'Flashcard');
 }
 
 async function goDecks(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Bộ thẻ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+  await goLibrary(page);
 }
 
 async function goType(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Gõ từ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Gõ từ/ })).toBeVisible();
+  await goMode(page, 'Gõ từ');
 }
 
 async function goCloze(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Cloze', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Cloze/ })).toBeVisible();
+  await goMode(page, 'Cloze');
 }
 
 async function goDialogue(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Hội thoại', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Hội thoại/ })).toBeVisible();
+  await goMode(page, 'Hội thoại');
+}
+
+async function editDeck(page: Page, deck: string) {
+  await deckCard(page, deck).getByRole('button', { name: `Tuỳ chọn ${deck}` }).click();
+  await page.getByRole('menuitem', { name: 'Sửa bộ thẻ' }).click();
 }
 
 async function addEnglishNote(
@@ -133,7 +142,6 @@ test('study: review flashcard', async ({ page }) => {
   await addNote(page, { expression, reading, meaning, example });
 
   await goFlash(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
 
   await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText(expression);
 
@@ -154,11 +162,10 @@ test('study: review flashcard', async ({ page }) => {
   await page.getByRole('button', { name: /^Được / }).click();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 
   await page.reload();
   await goFlash(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await expect(page.getByText('1 / 2')).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
@@ -191,7 +198,6 @@ test('study: parent deck merges children', async ({ page }) => {
 
   await goFlash(page);
   await page.getByLabel('Chọn bộ thẻ').selectOption({ label: parent });
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 6');
   await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText('準備');
 
@@ -199,7 +205,6 @@ test('study: parent deck merges children', async ({ page }) => {
   await page.reload();
   await goFlash(page);
   await page.getByLabel('Chọn bộ thẻ').selectOption({ label: child });
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 3');
   await expect(page.getByRole('button', { name: 'Lật thẻ' })).toContainText('会議');
 });
@@ -217,7 +222,6 @@ test('study: type cells', async ({ page }) => {
   await addNote(page, { expression, reading, meaning, example: '旅行の準備をします。' });
 
   await goType(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
 
   await expect(page.getByTestId('typing-cell')).toHaveCount(4);
   await expect(page.getByText(meaning)).toBeVisible();
@@ -226,7 +230,7 @@ test('study: type cells', async ({ page }) => {
   await expect(page.getByLabel('Tiến độ')).toHaveText('2 / 3');
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 });
 
 test('study: type free', async ({ page }) => {
@@ -242,7 +246,6 @@ test('study: type free', async ({ page }) => {
   await addNote(page, { expression, reading, meaning, example: '旅行の準備をします。' });
 
   await goType(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await page.getByRole('button', { name: 'Tự do' }).click();
   await expect(page.getByRole('button', { name: 'Tự do' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -252,7 +255,7 @@ test('study: type free', async ({ page }) => {
   await expect(page.getByLabel('Tiến độ')).toHaveText('2 / 3');
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 });
 
 test('study: limits and summary', async ({ page }) => {
@@ -262,7 +265,8 @@ test('study: limits and summary', async ({ page }) => {
   await page.goto('/');
   await createDeck(page, deck);
 
-  await deckCard(page, deck).getByRole('button', { name: 'Sửa', exact: true }).click();
+  await deckCard(page, deck).getByRole('button', { name: `Tuỳ chọn ${deck}` }).click();
+  await page.getByRole('menuitem', { name: 'Sửa bộ thẻ' }).click();
   const editDialog = page.getByRole('dialog');
   await expect(editDialog.getByRole('heading', { name: 'Sửa bộ thẻ' })).toBeVisible();
   await editDialog.getByLabel('Thẻ mới mỗi ngày').fill('1');
@@ -278,7 +282,6 @@ test('study: limits and summary', async ({ page }) => {
   });
 
   await goFlash(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await expect(page.getByLabel('Tiến độ')).toHaveText('1 / 1');
 
   await page.keyboard.press('Space');
@@ -287,10 +290,11 @@ test('study: limits and summary', async ({ page }) => {
   await expect(page.getByText('0 lần chấm Lại')).toBeVisible();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 
   await page.reload();
-  await deckCard(page, deck).getByRole('button', { name: 'Sửa', exact: true }).click();
+  await goLibrary(page);
+  await editDeck(page, deck);
   const reloadedDialog = page.getByRole('dialog');
   await expect(reloadedDialog.getByLabel('Thẻ mới mỗi ngày')).toHaveValue('1');
   await expect(reloadedDialog.getByLabel('Tỉ lệ nhớ')).toHaveValue('0.9');
@@ -311,7 +315,6 @@ test('study: type hints and english', async ({ page }) => {
   });
 
   await goType(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await page.getByRole('button', { name: 'Gợi ý' }).click();
   await expect(page.getByTestId('typing-cell').first()).toHaveText('じ');
 
@@ -332,7 +335,6 @@ test('study: type hints and english', async ({ page }) => {
   await page.reload();
   await goType(page);
   await page.getByLabel('Chọn bộ thẻ').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await page.getByLabel('Gõ cụm từ').pressSequentially('goodmorning');
   await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
 });
@@ -353,7 +355,6 @@ test('study: cloze typing', async ({ page }) => {
   });
 
   await goCloze(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
 
   await expect(page.getByText('____')).toBeVisible();
   await expect(page.getByText('旅行の')).toBeVisible();
@@ -365,7 +366,7 @@ test('study: cloze typing', async ({ page }) => {
   await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 });
 
 test('study: cloze choice', async ({ page }) => {
@@ -385,7 +386,6 @@ test('study: cloze choice', async ({ page }) => {
   }
 
   await goCloze(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   await page.getByRole('button', { name: 'Trắc nghiệm' }).click();
 
   const group = page.getByRole('group', { name: 'Chọn đáp án cloze' });
@@ -409,7 +409,6 @@ test('study: cloze choice needs distractors', async ({ page }) => {
   });
 
   await goCloze(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
 
   await expect(page.getByRole('button', { name: 'Trắc nghiệm' })).toBeDisabled();
   await expect(
@@ -432,7 +431,6 @@ test('study: dialogue', async ({ page }) => {
   });
 
   await goDialogue(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
 
   await expect(page.getByText('A: Good morning!', { exact: true })).toBeVisible();
   await expect(page.getByText('B: Good morning! How are you?', { exact: true })).toBeVisible();
@@ -451,7 +449,7 @@ test('study: dialogue', async ({ page }) => {
   await expect(page.getByText(/Đúng 1\s*\/\s*1/)).toBeVisible();
 
   await goDecks(page);
-  await expect(deckCard(page, deck)).toContainText('2 mới');
+  await expect(deckCard(page, deck)).toContainText(/2\s*mới/);
 });
 
 test('study: type wrong answer', async ({ page }) => {
@@ -469,7 +467,6 @@ test('study: type wrong answer', async ({ page }) => {
   });
 
   await goType(page);
-  await page.getByRole('button', { name: 'Bắt đầu học' }).click();
   const input = page.getByLabel('Gõ romaji');
   await input.pressSequentially('gakko');
 

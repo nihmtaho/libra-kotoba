@@ -5,7 +5,15 @@ function noteRow(page: Page, expression: string) {
   return page.getByRole('row').filter({ hasText: expression });
 }
 
+async function goLibrary(page: Page) {
+  await page.getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Thư viện', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tạo bộ thẻ' })).toBeVisible();
+}
+
 async function createDeck(page: Page, name: string) {
+  await goLibrary(page);
   await page.getByRole('button', { name: 'Tạo bộ thẻ' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên bộ thẻ').fill(name);
@@ -18,11 +26,16 @@ async function openDeck(page: Page, deck: Locator) {
   await expect(page.getByRole('heading', { level: 1, name: /Ghi chú/ })).toBeVisible();
 }
 
-async function goDecks(page: Page) {
-  await page.getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('button', { name: 'Bộ thẻ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
+async function importDeckJson(page: Page, file: string) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Nhập', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Tệp deck (.json)' }).click();
+  await (await chooser).setFiles(file);
+}
+
+async function exportFromNotes(page: Page, item: 'Xuất JSON' | 'Xuất CSV') {
+  await page.getByRole('button', { name: 'Nhập / xuất' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
 }
 
 async function addNote(
@@ -51,49 +64,49 @@ test('deck: export and import', async ({ page }, testInfo) => {
 
   await page.goto('/');
   await createDeck(page, shareName);
-  await openDeck(page, page.getByRole('article').filter({ hasText: shareName }));
+  await openDeck(page, page.getByRole('listitem').filter({ hasText: shareName }));
   await addNote(page, { expression, reading, meaning, example });
 
   const jsonDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất JSON' }).click();
+  await exportFromNotes(page, 'Xuất JSON');
   const jsonPath = testInfo.outputPath('chia-se.json');
   await (await jsonDownload).saveAs(jsonPath);
 
-  await goDecks(page);
-  const jsonChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Nhập deck' }).click();
-  await (await jsonChooser).setFiles(jsonPath);
+  await goLibrary(page);
+  await importDeckJson(page, jsonPath);
 
-  const shareArticles = page.getByRole('article').filter({ hasText: shareName });
-  await expect(shareArticles).toHaveCount(2);
-  await openDeck(page, shareArticles.last());
+  const shareRows = page.getByRole('listitem').filter({ hasText: shareName });
+  await expect(shareRows).toHaveCount(2);
+  await openDeck(page, shareRows.last());
   await expect(noteRow(page, expression)).toContainText(meaning);
 
-  await goDecks(page);
-  await openDeck(page, shareArticles.first());
+  await goLibrary(page);
+  await openDeck(page, shareRows.first());
   const csvDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất CSV' }).click();
+  await exportFromNotes(page, 'Xuất CSV');
   const csvPath = testInfo.outputPath('chia-se.csv');
   await (await csvDownload).saveAs(csvPath);
 
-  await goDecks(page);
+  await goLibrary(page);
   await createDeck(page, csvName);
-  const csvArticle = page.getByRole('article').filter({ hasText: csvName });
-  await openDeck(page, csvArticle);
+  const csvRow = page.getByRole('listitem').filter({ hasText: csvName });
+  await openDeck(page, csvRow);
 
   const csvChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Nhập CSV' }).click();
+  await page.getByRole('button', { name: 'Nhập / xuất' }).click();
+  await page.getByRole('menuitem', { name: 'Nhập CSV' }).click();
   await (await csvChooser).setFiles(csvPath);
   await expect(noteRow(page, expression)).toContainText(meaning);
 
-  await goDecks(page);
-  await expect(csvArticle).toContainText('1 ghi chú');
-  await expect(csvArticle).toContainText('3 mới');
+  await goLibrary(page);
+  await expect(csvRow).toContainText(/1\s*ghi chú/);
+  await expect(csvRow).toContainText(/3\s*mới/);
 
   await page.reload();
-  await expect(page.getByRole('article').filter({ hasText: shareName })).toHaveCount(2);
-  await expect(page.getByRole('article').filter({ hasText: csvName })).toContainText('1 ghi chú');
-  await openDeck(page, page.getByRole('article').filter({ hasText: csvName }));
+  await goLibrary(page);
+  await expect(page.getByRole('listitem').filter({ hasText: shareName })).toHaveCount(2);
+  await expect(page.getByRole('listitem').filter({ hasText: csvName })).toContainText(/1\s*ghi chú/);
+  await openDeck(page, page.getByRole('listitem').filter({ hasText: csvName }));
   await expect(noteRow(page, expression)).toContainText(meaning);
 });
 
@@ -103,7 +116,7 @@ test('deck: import errors', async ({ page }) => {
 
   await page.goto('/');
   await createDeck(page, deckName);
-  await openDeck(page, page.getByRole('article').filter({ hasText: deckName }));
+  await openDeck(page, page.getByRole('listitem').filter({ hasText: deckName }));
   await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
 
   const csv = [
@@ -112,7 +125,8 @@ test('deck: import errors', async ({ page }) => {
     '食べる,たべる,',
   ].join('\n');
   const csvChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Nhập CSV' }).click();
+  await page.getByRole('button', { name: 'Nhập / xuất' }).click();
+  await page.getByRole('menuitem', { name: 'Nhập CSV' }).click();
   await (await csvChooser).setFiles({
     name: 'loi.csv',
     mimeType: 'text/csv',
@@ -123,12 +137,13 @@ test('deck: import errors', async ({ page }) => {
   await expect(page.getByText('Chưa có ghi chú.')).toBeVisible();
   await expect(page.getByRole('row')).toHaveCount(0);
 
-  await goDecks(page);
-  const articles = page.getByRole('article');
-  await expect(articles).toHaveCount(1);
+  await goLibrary(page);
+  const rows = page.getByRole('listitem');
+  await expect(rows).toHaveCount(1);
 
   const jsonChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Nhập deck' }).click();
+  await page.getByRole('button', { name: 'Nhập', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Tệp deck (.json)' }).click();
   await (await jsonChooser).setFiles({
     name: 'sai.json',
     mimeType: 'application/json',
@@ -138,7 +153,7 @@ test('deck: import errors', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText(
     'Tệp deck không hợp lệ hoặc khác phiên bản.',
   );
-  await expect(articles).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
 });
 
 test('deck: export layout', async ({ page }) => {
@@ -147,19 +162,20 @@ test('deck: export layout', async ({ page }) => {
 
   await page.goto('/');
   await createDeck(page, deckName);
-  await openDeck(page, page.getByRole('article').filter({ hasText: deckName }));
+  await openDeck(page, page.getByRole('listitem').filter({ hasText: deckName }));
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  await expect(page.getByRole('button', { name: 'Xuất JSON' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Xuất CSV' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nhập CSV' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhập / xuất' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Xuất JSON' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Xuất CSV' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Nhập CSV' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await page.getByRole('navigation', { name: 'Điều hướng di động' })
-    .getByRole('button', { name: 'thẻ' })
+    .getByRole('button', { name: 'Thư viện' })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Bộ thẻ/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nhập deck' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nhập', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

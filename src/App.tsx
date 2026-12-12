@@ -3,18 +3,19 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import styled from 'styled-components';
 import { DecksView } from './features/decks/DecksView';
 import { NotesView } from './features/notes/NotesView';
+import { SettingsView } from './features/settings/SettingsView';
 import { ClozeView } from './features/study/ClozeView';
-import { ComingSoon } from './features/study/ComingSoon';
 import { DialogueView } from './features/study/DialogueView';
 import { FlashcardsView } from './features/study/FlashcardsView';
 import { TypingView } from './features/study/TypingView';
 import { StatsView } from './features/stats/StatsView';
+import { TodayView } from './features/today/TodayView';
 import {
-  persistenceAtom,
   requestPersistAtom,
   retryDecksAtom,
   totalsAtom,
 } from './state/decks';
+import type { View } from './state/ui';
 import { viewAtom } from './state/ui';
 import { AppShell } from './ui/AppShell';
 import { Button } from './ui/Button';
@@ -24,10 +25,9 @@ import { Notice } from './ui/Notice';
 const ViewLoading = styled.div`
   padding: 28px 0;
   color: ${({ theme }) => theme.color.muted};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  font-family: ${({ theme }) => theme.font.serif};
+  font-size: 16px;
+  font-style: italic;
 `;
 
 const Detail = styled.code`
@@ -39,11 +39,33 @@ const Detail = styled.code`
   font-size: 10px;
 `;
 
+function RoutedView({ view }: { view: View }) {
+  switch (view) {
+    case 'today':
+      return <TodayView />;
+    case 'decks':
+      return <DecksView />;
+    case 'notes':
+      return <NotesView />;
+    case 'flash':
+      return <FlashcardsView />;
+    case 'type':
+      return <TypingView />;
+    case 'cloze':
+      return <ClozeView />;
+    case 'dialogue':
+      return <DialogueView />;
+    case 'stats':
+      return <StatsView />;
+    case 'settings':
+      return <SettingsView />;
+  }
+}
+
 export default function App() {
   const view = useAtomValue(viewAtom);
   const setView = useSetAtom(viewAtom);
   const totals = useAtomValue(totalsAtom);
-  const persistence = useAtomValue(persistenceAtom);
   const requestPersist = useSetAtom(requestPersistAtom);
   const retryDecks = useSetAtom(retryDecksAtom);
 
@@ -53,12 +75,6 @@ export default function App() {
 
   return (
     <AppShell view={view} onNavigate={setView} totals={totals}>
-      {persistence === 'denied' ? (
-        <Notice role="status" tone="amber" title="Trình duyệt không giữ dữ liệu lâu dài.">
-          Dữ liệu có thể bị mất khi trình duyệt dọn bộ nhớ. Hãy sao lưu thường xuyên.
-        </Notice>
-      ) : null}
-
       <ErrorBoundary
         fallback={(error, reset) => (
           <Notice
@@ -82,21 +98,7 @@ export default function App() {
         )}
       >
         <Suspense fallback={<ViewLoading aria-busy="true">Đang mở Kotoba…</ViewLoading>}>
-          {view === 'decks'
-            ? <DecksView />
-            : view === 'notes'
-              ? <NotesView />
-              : view === 'flash'
-                ? <FlashcardsView />
-                : view === 'type'
-                  ? <TypingView />
-                  : view === 'cloze'
-                    ? <ClozeView />
-                    : view === 'dialogue'
-                      ? <DialogueView />
-                      : view === 'stats'
-                        ? <StatsView />
-                        : <ComingSoon view={view} />}
+          <RoutedView view={view} />
         </Suspense>
       </ErrorBoundary>
     </AppShell>

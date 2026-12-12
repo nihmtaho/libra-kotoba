@@ -8,7 +8,7 @@ const variants = {
   primary: css`
     background: ${({ theme }) => theme.color.clay};
     border-color: ${({ theme }) => theme.color.clay};
-    color: #180d08;
+    color: ${({ theme }) => theme.color.onAccent};
 
     &:hover {
       background: ${({ theme }) => theme.color.clayHi};
@@ -28,7 +28,7 @@ const variants = {
   danger: css`
     background: ${({ theme }) => theme.color.shu};
     border-color: ${({ theme }) => theme.color.shu};
-    color: #180d08;
+    color: ${({ theme }) => theme.color.onAccent};
 
     &:hover {
       filter: brightness(1.06);
