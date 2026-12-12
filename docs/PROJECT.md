@@ -1,6 +1,6 @@
 ---
 title: Kotoba Deck Studio
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 # Kotoba is a local-only PWA for practising conversational Japanese and English with self-made decks, for self-learners and working professionals who keep their study data on their own device.
 
@@ -39,11 +39,13 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `src/ui/`, `src/theme.ts` | Theme tokens, GlobalStyle, app shell, Rail/Dock, form and action primitives. | Static styles; no visual regression tests yet. |
 | `src/features/` | Deck list, create/edit/delete dialogs, parent label, quick-study actions; notes table/form/dialogs, furigana and media; flashcard, typing, cloze and dialogue sessions with summary; data backup, deck JSON/CSV and `.apkg` import; stats view (heatmap, retention, forecast, streak). | No PWA/sync views. |
 | `src/features/data/`, `src/lib/backup.ts`, `src/lib/deck-io.ts`, `src/lib/apkg.ts` | Versioned JSON+gzip backup/restore, 7-day reminder, deck JSON/CSV export-import, Anki `.apkg` import with per-model note types. | No `.apkg` media/revlog, no `collection.anki21b`, no Anki HTML fidelity, no media in shared deck files. |
+| `.github/workflows/ci.yml` | PR/push gate: lint, typecheck, unit, build and Playwright e2e on Node 24. | No deploy/release; the required check context must stay `verify`. |
+| `vite.config.ts` (PWA), `public/icons/`, `src/ui/UpdatePrompt.tsx`, `e2e/pwa.spec.ts` | Manifest, service worker, update prompt, install/offline coverage. | kuromoji (17 MB) is runtime-cached, not precached; no push/background sync. |
 | `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–4, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, stats queries (heatmap/retention/forecast/streak), backup export/restore. | No settings atom (STATE-6) or sync yet. |
 
 ## Features
 
-Status is based on `src/`. The interactive study core and backups are done; import/export, stats, PWA, sync, desktop and dictionary remain.
+Status is based on `src/`. The interactive study core, import/export, stats and backups are done; PWA, sync, desktop and dictionary remain.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
@@ -58,7 +60,8 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 | Backup/restore + reminder (DATA-3/4/7) | done | JSON+gzip backup slice done (T1–T3) | [spec](specs/data-backup.md) · [tasks](tasks/data-backup.md) · [PRD](prd/PRD.md) §2.5 |
 | Import/export deck JSON/CSV (DATA-5/6) | done | JSON/CSV slice done (T1–T3) | [spec](specs/data-deck-io.md) · [tasks](tasks/data-deck-io.md) · [PRD](prd/PRD.md) §2.5 |
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
-| PWA install and offline shell (PWA-1–4) | planned | not started | `docs/prd/PRD.md` §2.6 |
+| CI on PR + protected `develop` | in progress | spec + plan done (2026-12-12); T1–T3 not started | [spec](specs/ci.md) · [tasks](tasks/ci.md) |
+| PWA install and offline shell (PWA-1–4) | in progress | spec + plan done (2026-12-12); T1–T3 not started | [spec](specs/pwa.md) · [tasks](tasks/pwa.md) |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | done | STATS-1–4 complete (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
 | Optional self-hosted Go sync (SYNC-1–4) | planned | not started | `docs/prd/PRD.md` §2.9 |
@@ -87,8 +90,11 @@ Status is based on `src/`. The interactive study core and backups are done; impo
 - Sync primary path is a backup file on iCloud Drive / Google Drive (SYNC-4); the self-hosted Go server (SYNC-1) is optional and deferred until requested. Decided 2026-12-05.
 - Media caps and user pronunciation recording are deferred; the temporary 60 s / 8 MB / 20 MB note limits stay until MEDIA-1/2 and the recording decision land.
 - Backup is a versioned JSON document compressed with gzip, not a raw SQLite file; restore overwrites all data and reloads. `.apkg` import is a separate slice with full Anki note types. Decided 2026-12-05 for DATA-3/4/5.
+- CI is the merge gate on `develop`: PR required, 0 approvals (solo), required check `verify`, no bypass; classic branch protection is removed so one ruleset owns the policy. Decided 2026-12-12 for the CI slice.
+- PWA updates are user-prompted, not auto-reload, so a study session is never interrupted; kuromoji is runtime-cached while the app shell, wasm and fonts are precached. Decided 2026-12-12 for the PWA slice.
 
 ## Next
 
-1. PWA offline shell (PWA-1–4).
-2. Then file-based sync, Tauri and offline JMdict (SYNC, DESK, DICT).
+1. CI on PR + protected `develop`: [spec](specs/ci.md) · [tasks](tasks/ci.md).
+2. PWA install and offline shell: [spec](specs/pwa.md) · [tasks](tasks/pwa.md).
+3. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
