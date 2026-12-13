@@ -1,6 +1,6 @@
 ---
 title: Kotoba Deck Studio
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 # Kotoba is a local-only PWA for practising conversational Japanese and English with self-made decks, for self-learners and working professionals who keep their study data on their own device.
 
@@ -43,11 +43,12 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 | `src/features/data/`, `src/lib/backup.ts`, `src/lib/deck-io.ts`, `src/lib/apkg.ts` | Versioned JSON+gzip backup/restore, 7-day reminder, deck JSON/CSV export-import, Anki `.apkg` import with per-model note types. | No `.apkg` media/revlog, no `collection.anki21b`, no Anki HTML fidelity, no media in shared deck files. |
 | `.github/workflows/ci.yml` | PR/push gate: lint, typecheck, unit, build and Playwright e2e on Node 24. | No deploy/release; the required check context must stay `verify`. |
 | `vite.config.ts` (PWA), `public/icons/`, `src/ui/UpdatePrompt.tsx`, `e2e/pwa.spec.ts` | Manifest, service worker, update prompt, install/offline coverage. | kuromoji (17 MB) is runtime-cached, not precached; no push/background sync. |
+| `src/lib/sample-deck.ts`, `src/state/onboarding.ts` | Built-in 12-note Japanese sample deck and one-click import atom used by the empty states. | Sample is a normal deck; no auto-seed, no English sample. |
 | `src/state/`, `src/db/` | Jotai UI/data atoms, `Repository` interface (writes return `Result`), SQLite/OPFS worker/client, migrations 1–4, schema, deck stats/totals, note CRUD + card sync + media, FSRS scheduling + `review_logs`, stats queries (heatmap/retention/forecast/streak), backup export/restore. | No settings atom (STATE-6) or sync yet. |
 
 ## Features
 
-Status is based on `src/`. The interactive study core, import/export, stats and backups are done; PWA, sync, desktop and dictionary remain.
+Status is based on `src/`. The interactive study core, import/export, stats, backups, PWA and CI are done; onboarding/sample deck is next, then sync, desktop and dictionary.
 
 | Feature | Status | Stopped at | Docs |
 |---|---|---|---|
@@ -64,6 +65,7 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
 | CI on PR + protected `develop` | done | T1–T3 complete; `verify` is required and direct pushes are blocked | [spec](specs/ci.md) · [tasks](tasks/ci.md) |
 | PWA install and offline shell (PWA-1–4) | done | T1–T3 complete; offline shell and update prompt live; Safari/iOS install manual | [spec](specs/pwa.md) · [tasks](tasks/pwa.md) |
+| Onboarding + sample deck | in progress | T1 done (sample deck + Library CTA); T2–T3 not started | [spec](specs/onboarding.md) · [tasks](tasks/onboarding.md) |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | done | STATS-1–4 complete (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
 | Optional self-hosted Go sync (SYNC-1–4) | planned | not started | `docs/prd/PRD.md` §2.9 |
@@ -94,7 +96,9 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 - Backup is a versioned JSON document compressed with gzip, not a raw SQLite file; restore overwrites all data and reloads. `.apkg` import is a separate slice with full Anki note types. Decided 2026-12-05 for DATA-3/4/5.
 - CI is the merge gate on `develop`: PR required, 0 approvals (solo), required check `verify`, no bypass; classic branch protection is removed so one ruleset owns the policy. Decided 2026-12-12 for the CI slice.
 - PWA updates are user-prompted, not auto-reload, so a study session is never interrupted; kuromoji is runtime-cached while the app shell, wasm and fonts are precached. Decided 2026-12-12 for the PWA slice.
+- Onboarding is an empty-state CTA that imports a normal 12-note sample deck through the existing deck JSON path; no auto-seed, no schema, and the sample is deletable. Decided 2026-12-13 for the onboarding slice.
 
 ## Next
 
-1. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
+1. Onboarding + sample deck: [spec](specs/onboarding.md) · [tasks](tasks/onboarding.md).
+2. Offline JMdict (DICT-1–3) sau khi chốt nguồn nghĩa tiếng Việt; sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
