@@ -24,6 +24,21 @@ test('onboarding: sample deck from library', async ({ page }) => {
   await expect(page.getByText('Chưa có bộ thẻ.')).toBeVisible();
 });
 
+test('onboarding: sample deck from today', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByText('Chưa có bộ thẻ nào')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Dùng bộ thẻ mẫu' }).click();
+  await expect(page.getByRole('button', { name: 'Ôn ngay' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ôn ngay' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Flashcard' })).toBeVisible();
+  await expect(page.getByLabel('Tiến độ')).toHaveText(/1 \/ \d+/);
+  await expect(page.getByRole('button', { name: 'Lật thẻ' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 async function goLibrary(page: Page) {
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })

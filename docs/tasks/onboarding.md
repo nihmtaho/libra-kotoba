@@ -6,9 +6,9 @@ plan: ../plans/2026-12-13_onboarding.md
 ---
 # Onboarding và bộ thẻ mẫu
 
-Stopped at: T1 done; T2–T3 not started.
+Stopped at: all tasks done (T1–T3). Onboarding + sample deck live.
 
-Verified 2026-12-13: `npm run verify` (97 unit), `npm run build` and `npm run test:e2e` (37) pass; Library sample test passes with 12 ghi chú/36 mới, reload and delete covered.
+Verified 2026-12-13: `npm run verify` (97 unit), `npm run build` and `npm run test:e2e` (38) pass; Library and Today sample tests pass; 12 ghi chú/36 mới, reload/delete, first flashcard and 390px covered.
 
 ## Checkpoint — after T1
 `npm run verify` (97 unit), `npm run build` và `npm run test:e2e -- --grep "onboarding"` xanh. Library trắng → bấm mẫu → deck 12 ghi chú/36 mới; reload còn; xoá được.
@@ -21,7 +21,7 @@ Verified 2026-12-13: `npm run verify` (97 unit), `npm run build` and `npm run te
 ## Checkpoint — after T2
 `npm run verify` và `npm run test:e2e -- --grep "onboarding"` xanh. Today trắng → bấm mẫu → deck hiện → "Ôn ngay" vào phiên đầu; 390px không tràn.
 
-- [ ] **T2 — Today onboarding**
+- [x] **T2 — Today onboarding**
       Done means: Today empty state có nút mẫu là hành động chính; sau import Today hiện deck và "Ôn ngay"; phiên flashcard mở thẻ đầu; nút disabled khi đang tạo; 390px không tràn.
       Touches: `src/features/today/TodayView.tsx`, `e2e/onboarding.spec.ts`
       Depends on: T1
@@ -30,7 +30,7 @@ Verified 2026-12-13: `npm run verify` (97 unit), `npm run build` and `npm run te
 ## Checkpoint — after T3
 `npm run verify`, `npm run build`, `npm run test:e2e` (38) và `bash scripts/check-docs.sh` xanh; `PROJECT.md` row Onboarding = done.
 
-- [ ] **T3 — E2E cuối và docs**
+- [x] **T3 — E2E cuối và docs**
       Done means: `npm run test:e2e` 38/38; `bash scripts/check-docs.sh` sạch; `PROJECT.md` row Onboarding + sample deck = done; `Next` chỉ còn JMdict.
       Touches: `e2e/onboarding.spec.ts`, `docs/PROJECT.md`, `docs/tasks/onboarding.md`
       Depends on: T1, T2
