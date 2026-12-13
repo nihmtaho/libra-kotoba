@@ -21,6 +21,7 @@ import { AppShell } from './ui/AppShell';
 import { Button } from './ui/Button';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Notice } from './ui/Notice';
+import { UpdatePrompt } from './ui/UpdatePrompt';
 
 const ViewLoading = styled.div`
   padding: 28px 0;
@@ -101,6 +102,7 @@ export default function App() {
           <RoutedView view={view} />
         </Suspense>
       </ErrorBoundary>
+      <UpdatePrompt />
     </AppShell>
   );
 }
