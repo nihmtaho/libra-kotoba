@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import type { ApkgReport, DeckWithStats } from '../../db/types';
 import { repository } from '../../db';
 import { dbVersionAtom, decksAtom, totalsAtom } from '../../state/decks';
+import { addSampleDeckAtom } from '../../state/onboarding';
 import { startSessionAtom } from '../../state/study';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { validateDeckJson } from '../../lib/deck-io';
@@ -59,6 +60,9 @@ export function DecksView() {
   const [deletingDeck, setDeletingDeck] = useState<DeckWithStats | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [apkgReport, setApkgReport] = useState<ApkgReport | null>(null);
+  const [sampleState, setSampleState] = useState<'idle' | 'loading'>('idle');
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const addSampleDeck = useSetAtom(addSampleDeckAtom);
 
   const deckNames = useMemo(() => new Map(decks.map((deck) => [deck.id, deck.name])), [decks]);
   const hasDecks = decks.length > 0;
@@ -75,6 +79,14 @@ export function DecksView() {
   function openEdit(deck: DeckWithStats) {
     setEditingDeck(deck);
     setFormOpen(true);
+  }
+
+  async function addSample() {
+    setSampleState('loading');
+    setSampleError(null);
+    const result = await addSampleDeck();
+    if (!result.ok) setSampleError(result.error.message);
+    setSampleState('idle');
   }
 
   function openDeck(id: number) {
@@ -185,10 +197,18 @@ export function DecksView() {
       ) : null}
 
       {!hasDecks ? (
-        <EmptyState
-          title="Chưa có bộ thẻ."
-          description="Tạo bộ thẻ đầu tiên, hoặc nhập từ Anki bằng menu Nhập."
-        />
+        <>
+          <EmptyState
+            title="Chưa có bộ thẻ."
+            description="Bắt đầu với bộ thẻ mẫu 12 câu, hoặc tự tạo bộ thẻ đầu tiên."
+            action={
+              <Button onClick={() => void addSample()} disabled={sampleState === 'loading'}>
+                {sampleState === 'loading' ? 'Đang tạo…' : 'Dùng bộ thẻ mẫu'}
+              </Button>
+            }
+          />
+          {sampleError ? <ErrorText role="alert">{sampleError}</ErrorText> : null}
+        </>
       ) : (
         <DeckList aria-label="Bộ thẻ">
           {decks.map((deck) => (
