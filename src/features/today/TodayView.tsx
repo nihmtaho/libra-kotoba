@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import styled, { keyframes } from 'styled-components';
 import { decksAtom } from '../../state/decks';
+import { addSampleDeckAtom } from '../../state/onboarding';
 import { sessionOwnerAtom, startSessionAtom } from '../../state/study';
 import type { SessionOwner } from '../../state/study';
 import { currentDeckIdAtom, viewAtom } from '../../state/ui';
 import { Button } from '../../ui/Button';
-import { Select } from '../../ui/Field';
+import { ErrorText, Select } from '../../ui/Field';
 import { Icon } from '../../ui/icons';
 
 const MODES: ReadonlyArray<{
@@ -186,6 +187,17 @@ const StartButton = styled(Button)`
   }
 `;
 
+const SecondaryButton = styled(StartButton)`
+  border-color: ${({ theme }) => theme.color.line2};
+  background: transparent;
+  color: ${({ theme }) => theme.color.ink};
+
+  &:hover {
+    border-color: ${({ theme }) => theme.color.clayLine};
+    background: ${({ theme }) => theme.color.clayBg};
+  }
+`;
+
 const DeckField = styled.label`
   display: flex;
   align-items: center;
@@ -337,12 +349,23 @@ export function TodayView() {
   const startSession = useSetAtom(startSessionAtom);
   const lastOwner = useAtomValue(sessionOwnerAtom);
   const [mode, setMode] = useState<SessionOwner>(lastOwner ?? 'flash');
+  const [sampleState, setSampleState] = useState<'idle' | 'loading'>('idle');
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const addSampleDeck = useSetAtom(addSampleDeckAtom);
 
   const deck = useMemo(() => (
     decks.find((item) => item.id === currentDeckId)
     ?? [...decks].sort((a, b) => b.stats.dueCount - a.stats.dueCount)[0]
     ?? null
   ), [currentDeckId, decks]);
+
+  async function addSample() {
+    setSampleState('loading');
+    setSampleError(null);
+    const result = await addSampleDeck();
+    if (!result.ok) setSampleError(result.error.message);
+    setSampleState('idle');
+  }
 
   function start() {
     if (!deck) {
@@ -444,12 +467,16 @@ export function TodayView() {
             </DueCopy>
           </DueRow>
           <Actions>
-            <StartButton onClick={() => setView('decks')}>
+            <StartButton onClick={() => void addSample()} disabled={sampleState === 'loading'}>
+              {sampleState === 'loading' ? 'Đang tạo…' : 'Dùng bộ thẻ mẫu'}
+            </StartButton>
+            <SecondaryButton onClick={() => setView('decks')}>
               Đến thư viện
               <Icon name="arrow" size={18} />
-            </StartButton>
+            </SecondaryButton>
           </Actions>
-          <Quiet>Tạo bộ thẻ đầu tiên, thêm vài ghi chú, rồi quay lại đây.</Quiet>
+          {sampleError ? <ErrorText role="alert">{sampleError}</ErrorText> : null}
+          <Quiet>Bắt đầu với 12 câu giao tiếp có sẵn, hoặc tự tạo bộ thẻ đầu tiên.</Quiet>
         </EmptyHero>
       )}
     </Page>
