@@ -13,6 +13,7 @@
     "lint": "oxlint src e2e scripts vite.config.ts",
     "verify": "npm run lint && npm run typecheck && npm run test:unit",
     "test:unit": "node --test src/lib/*.test.ts",
+    "pretest:e2e": "npm run build",
     "test:e2e": "playwright test"
   },
   "dependencies": {

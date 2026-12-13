@@ -12,7 +12,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - Dev: `npm run dev` → http://localhost:5173
 - Build: `npm run build` (TypeScript + Vite)
 - Lint: `npm run lint` (oxlint). Verify: `npm run verify` (lint + typecheck + unit); the pre-commit hook runs it.
-- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue, backup, deck IO, Anki mapping) and `npm run test:e2e` (Playwright: 34 flows across deck/notes/study/data/apkg); the pre-push hook runs e2e.
+- Tests: `npm run test:unit` (note/card logic, media, SRS, romaji/cells, cloze, dialogue, backup, deck IO, Anki mapping) and `npm run test:e2e` (Playwright: 36 flows: 35 dev + 1 PWA offline); the pre-push hook runs e2e.
 - CI: every PR runs `npm run verify`, `npm run build` and `npm run test:e2e` on GitHub Actions; `develop` requires the `verify` check and blocks direct pushes.
 - Project docs: `bash scripts/check-docs.sh docs/PROJECT.md docs/GIT.md docs/specs/deck-management.md docs/tasks/deck-management.md docs/specs/notes-management.md docs/tasks/notes-management.md` (must print nothing).
 - Mockup and styleguide: `open docs/kotoba_deck/index.html` and `open docs/design/styleguide.html` (reference only).
@@ -29,6 +29,7 @@ The app shell runs on Vite; the data layer is SQLite on OPFS.
 - "Right" on 2026-12-05 (DATA deck IO): `npm run verify` (73 unit tests), `npm run build` and `npm run test:e2e` (30 tests) pass. Deck JSON/CSV export and import, header mapping, CSV quoting/newlines, all-or-nothing row errors, invalid JSON and 390px layout are covered; media refs are stripped from shared deck JSON.
 - "Right" on 2026-12-05 (DATA `.apkg`): `npm run verify` (84 unit tests), `npm run build` and `npm run test:e2e` (34 tests) pass. A `.apkg` ZIP is read with fflate, the Anki SQLite is deserialized with sqlite-wasm, decks/note types/notes/cards are imported in one transaction, per-model note types render in the notes table, and typing resolves fields by role. `collection.anki21b`, media and Anki HTML fidelity remain out of scope.
 - "Right" on 2026-12-09 (STATS): `npm run verify` (93 unit tests), `npm run build` and `npm run test:e2e` (35 tests) pass. Heatmap 365 days, current streak, retention by deck subtree and 30/90/365 days, forecast 30 days and empty states are covered; the 390px stats layout is covered by e2e. Manual keyboard checks remain.
+- "Right" on 2026-12-13 (PWA T1–T3): `npm run verify` (96 unit tests), `npm run build` and `npm run test:e2e` (36 tests: 35 dev + 1 PWA offline) pass. Chrome installability has no manifest or installability errors; offline reload, offline deck access and the update banner (build A → build B → Cập nhật) pass. Safari macOS/iOS install remains manual.
 
 ## Module map
 
@@ -62,7 +63,7 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 | Import/export deck JSON/CSV (DATA-5/6) | done | JSON/CSV slice done (T1–T3) | [spec](specs/data-deck-io.md) · [tasks](tasks/data-deck-io.md) · [PRD](prd/PRD.md) §2.5 |
 | Anki `.apkg` import (DATA-5) | done | `.apkg` slice done (T1–T3); `collection.anki21b` not supported | [spec](specs/data-apkg.md) · [tasks](tasks/data-apkg.md) · [PRD](prd/PRD.md) §2.5 |
 | CI on PR + protected `develop` | done | T1–T3 complete; `verify` is required and direct pushes are blocked | [spec](specs/ci.md) · [tasks](tasks/ci.md) |
-| PWA install and offline shell (PWA-1–4) | in progress | spec + plan done (2026-12-12); T1–T3 not started | [spec](specs/pwa.md) · [tasks](tasks/pwa.md) |
+| PWA install and offline shell (PWA-1–4) | done | T1–T3 complete; offline shell and update prompt live; Safari/iOS install manual | [spec](specs/pwa.md) · [tasks](tasks/pwa.md) |
 | Media compression and storage (MEDIA-1–4) | planned | not started | `docs/prd/PRD.md` §2.7 |
 | Stats: heatmap, retention, forecast, streak (STATS-1–4) | done | STATS-1–4 complete (T1–T4) | [spec](specs/stats.md) · [tasks](tasks/stats.md) · [PRD](prd/PRD.md) §2.8 |
 | Optional self-hosted Go sync (SYNC-1–4) | planned | not started | `docs/prd/PRD.md` §2.9 |
@@ -96,5 +97,4 @@ Status is based on `src/`. The interactive study core, import/export, stats and 
 
 ## Next
 
-1. PWA install and offline shell: [spec](specs/pwa.md) · [tasks](tasks/pwa.md).
-2. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
+1. Đợt tiếp theo (chưa spec): onboarding + sample deck, rồi offline JMdict (DICT-1–3). Sync, Tauri và media compression chỉ làm khi có nhu cầu thật.
